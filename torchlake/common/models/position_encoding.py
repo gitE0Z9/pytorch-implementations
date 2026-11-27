@@ -74,7 +74,7 @@ class PositionEncoding1d(nn.Module):
         if not self.is_fixed:
             return self.init_fourier_grid(seq_len, hidden_dim)
 
-        if self.encoding.size(-1) == seq_len:
+        if self.encoding.size(1) == seq_len:
             # 1, s, h
             return self.encoding
         else:
