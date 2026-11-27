@@ -2,7 +2,7 @@ import torch
 from torch import nn
 
 
-# official implementation can't be derivated.
+# pytorch's official implementation can't be derivated.
 class ChannelShuffle(nn.Module):
     def __init__(self, groups: int = 1):
         """Channel shuffle layer in paper [1707.01083v2]
@@ -10,13 +10,12 @@ class ChannelShuffle(nn.Module):
         Args:
             groups (int, optional): number of groups of channels. Defaults to 1.
         """
-        super(ChannelShuffle, self).__init__()
+        super().__init__()
         self.groups = groups
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        b, c, h, w = x.shape
         return (
-            x.view(b, self.groups, c // self.groups, h, w)
+            x.unflatten(1, (self.groups, x.size(1) // self.groups))
             .transpose(1, 2)
-            .reshape(b, c, h, w)
+            .reshape(*x.shape)
         )
