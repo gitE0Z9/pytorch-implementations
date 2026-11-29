@@ -12,7 +12,7 @@ from .multikernel_conv import MultiKernelConvModule
 from .position_encoding import PositionEncoding1d
 from .residual import ResBlock
 from .resnet_feature_extractor import ResNetFeatureExtractor
-from .se import SqueezeExcitation2d
+from .se import SqueezeExcitation
 from .topk_pool import TopKMaxPool1d
 from .vgg_feature_extractor import VGGFeatureExtractor
 from .efficientnet_feature_extractor import EfficientNetFeatureExtractor
@@ -22,7 +22,7 @@ from .channel_vector import ChannelVector
 from .stacked_patch import StackedPatch2d
 
 __all__ = [
-    "SqueezeExcitation2d",
+    "SqueezeExcitation",
     "DepthwiseSeparableConv2d",
     "ResBlock",
     "HighwayLayer",

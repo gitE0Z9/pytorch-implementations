@@ -3,7 +3,7 @@ from torch import nn
 from torchvision.ops import Conv2dNormActivation
 
 from torchlake.common.mixins.network import SEMixin
-from torchlake.common.models import SqueezeExcitation2d
+from torchlake.common.models import SqueezeExcitation
 
 
 class GhostModule(nn.Module):
@@ -88,7 +88,7 @@ class GhostBottleNeck(SEMixin, nn.Module):
 
         self.se = None
         if enable_se:
-            self.se = SqueezeExcitation2d(
+            self.se = SqueezeExcitation(
                 output_channel,
                 reduction_ratio,
                 # activations=(nn.ReLU(True), nn.Hardsigmoid()),

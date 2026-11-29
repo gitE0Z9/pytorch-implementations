@@ -3,7 +3,7 @@ from torch import nn
 import torch.nn.functional as F
 from torchvision.ops import Conv2dNormActivation
 from torchlake.common.models.residual import ResBlock
-from torchlake.common.models.se import SqueezeExcitation2d
+from torchlake.common.models.se import SqueezeExcitation
 
 
 class FeatureFusionModule(nn.Module):
@@ -14,7 +14,7 @@ class FeatureFusionModule(nn.Module):
             ResBlock(
                 input_channel,
                 input_channel,
-                block=SqueezeExcitation2d(input_channel),
+                block=SqueezeExcitation(input_channel),
             ),
         )
 

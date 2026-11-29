@@ -7,7 +7,7 @@ from torchlake.common.helpers.fuser import fuse_conv_bn
 from torchlake.common.models import (
     DepthwiseSeparableConv2d,
     ResBlock,
-    SqueezeExcitation2d,
+    SqueezeExcitation,
 )
 
 from ..ghostnet.network import GhostModule
@@ -119,7 +119,7 @@ class GhostBottleNeckV3(nn.Module):
 
         self.se = None
         if enable_se:
-            self.se = SqueezeExcitation2d(
+            self.se = SqueezeExcitation(
                 expansion_size,
                 reduction_ratio,
                 # activations=(nn.ReLU(True), nn.Hardsigmoid()),

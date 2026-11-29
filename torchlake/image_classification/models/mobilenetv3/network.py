@@ -3,7 +3,7 @@ from torch import nn
 from torchlake.common.models import (
     DepthwiseSeparableConv2d,
     ResBlock,
-    SqueezeExcitation2d,
+    SqueezeExcitation,
 )
 from torchvision.ops import Conv2dNormActivation
 
@@ -55,7 +55,7 @@ class DepthwiseSeparableConv2dV3(DepthwiseSeparableConv2d):
         )
 
         self.se = (
-            SqueezeExcitation2d(
+            SqueezeExcitation(
                 input_channel,
                 reduction_ratio=reduction_ratio,
                 activations=(nn.ReLU(True), nn.Hardsigmoid()),

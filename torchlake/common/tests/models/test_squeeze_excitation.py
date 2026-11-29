@@ -1,14 +1,23 @@
+import pytest
 import torch
 
-from ...models import SqueezeExcitation2d
+from ...models import SqueezeExcitation
 
 
-class TestSqueezeExcitation2d:
-    def test_output_shape(self):
-        x = torch.randn(8, 16, 7, 7)
+class TestSqueezeExcitation:
+    @pytest.mark.parametrize(
+        "dimension,input_shape",
+        [
+            ("1d", (8, 16, 7)),
+            ("2d", (8, 16, 7, 7)),
+            ("3d", (8, 16, 7, 7, 7)),
+        ],
+    )
+    def test_output_shape(self, dimension: str, input_shape: tuple[int]):
+        x = torch.randn(input_shape)
 
-        model = SqueezeExcitation2d(16, 16)
+        model = SqueezeExcitation(16, 4, dimension=dimension)
 
         y = model(x)
 
-        assert y.shape == torch.Size((8, 16, 7, 7))
+        assert y.shape == torch.Size(input_shape)

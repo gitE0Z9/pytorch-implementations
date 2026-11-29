@@ -1,5 +1,5 @@
 from torchlake.common.mixins.network import SEMixin
-from torchlake.common.models import SqueezeExcitation2d
+from torchlake.common.models import SqueezeExcitation
 
 from ..resnet.network import BottleNeck, ConvBlock
 from ..resnext.network import BottleNeck as XBottleNeck
@@ -32,7 +32,7 @@ class SEConvBlock(SEMixin, ConvBlock):
             stride,
             pre_activation,
         )
-        self.se = SqueezeExcitation2d(output_channel, reduction_ratio)
+        self.se = SqueezeExcitation(output_channel, reduction_ratio)
 
 
 class SEBottleNeck(SEMixin, BottleNeck):
@@ -64,7 +64,7 @@ class SEBottleNeck(SEMixin, BottleNeck):
             expansion_factor,
             pre_activation,
         )
-        self.se = SqueezeExcitation2d(hidden_dim * expansion_factor, reduction_ratio)
+        self.se = SqueezeExcitation(hidden_dim * expansion_factor, reduction_ratio)
 
 
 class SEXConvBlock(SEMixin, XConvBlock):
@@ -99,7 +99,7 @@ class SEXConvBlock(SEMixin, XConvBlock):
             expansion_factor,
             pre_activation,
         )
-        self.se = SqueezeExcitation2d(output_channel, reduction_ratio)
+        self.se = SqueezeExcitation(output_channel, reduction_ratio)
 
 
 class SEXBottleNeck(SEMixin, XBottleNeck):
@@ -134,4 +134,4 @@ class SEXBottleNeck(SEMixin, XBottleNeck):
             expansion_factor,
             pre_activation,
         )
-        self.se = SqueezeExcitation2d(hidden_dim * expansion_factor, reduction_ratio)
+        self.se = SqueezeExcitation(hidden_dim * expansion_factor, reduction_ratio)

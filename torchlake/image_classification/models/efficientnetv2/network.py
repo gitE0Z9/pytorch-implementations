@@ -1,6 +1,6 @@
 import torch
 from torch import nn
-from torchlake.common.models import ResBlock, SqueezeExcitation2d
+from torchlake.common.models import ResBlock, SqueezeExcitation
 from torchvision.ops import Conv2dNormActivation
 
 
@@ -38,7 +38,7 @@ class FusedMBConv(nn.Module):
         )
 
         self.se = (
-            SqueezeExcitation2d(
+            SqueezeExcitation(
                 expansion_size,
                 reduction_ratio,
                 activations=(nn.SiLU(), nn.Sigmoid()),

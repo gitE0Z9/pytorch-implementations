@@ -10,7 +10,7 @@ from torchlake.common.helpers.fuser import (
     fuse_conv_bn,
     fuse_sum_parallel_convs,
 )
-from torchlake.common.models import SqueezeExcitation2d
+from torchlake.common.models import SqueezeExcitation
 
 
 class InceptionModule(nn.Module):
@@ -168,7 +168,7 @@ class RepVGGBlock(nn.Module):
         )
 
         if enable_se:
-            self.layers.insert(-1, SqueezeExcitation2d(output_channel, reduction_ratio))
+            self.layers.insert(-1, SqueezeExcitation(output_channel, reduction_ratio))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.layers(x)

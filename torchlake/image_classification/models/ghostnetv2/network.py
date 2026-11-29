@@ -6,7 +6,7 @@ from torchvision.ops import Conv2dNormActivation
 from torchlake.common.models import (
     DepthwiseSeparableConv2d,
     ResBlock,
-    SqueezeExcitation2d,
+    SqueezeExcitation,
 )
 
 from ..ghostnet.network import GhostModule
@@ -116,7 +116,7 @@ class GhostBottleNeckV2(nn.Module):
 
         self.se = None
         if enable_se:
-            self.se = SqueezeExcitation2d(
+            self.se = SqueezeExcitation(
                 expansion_size,
                 reduction_ratio,
                 # activations=(nn.ReLU(True), nn.Hardsigmoid()),
