@@ -125,14 +125,18 @@ def test_gaussian_heatmap(truncated):
 
 
 @pytest.mark.parametrize(
-    "value,divisor,expected",
+    "value,divisor,round_limit,expected",
     [
-        (100, 8, 104),
-        (12, 8, 16),
-        (6, 8, 8),
-        (136, 16, 144),
-        (240, 12, 240),
+        (100, 8, 0, 104),
+        (12, 8, 0, 16),
+        (6, 8, 0, 8),
+        (136, 16, 0, 144),
+        (240, 12, 0, 240),
+        # 11.2 rounds to 8 < 0.9 * 11.2, one more divisor
+        (11.2, 8, 0.9, 16),
+        (36, 16, 0.9, 48),
+        (100, 8, 0.9, 104),
     ],
 )
-def test_make_divisible(value: float, divisor: int, expected: int):
-    assert make_divisible(value, divisor) == expected
+def test_make_divisible(value: float, divisor: int, round_limit: float, expected: int):
+    assert make_divisible(value, divisor, round_limit) == expected

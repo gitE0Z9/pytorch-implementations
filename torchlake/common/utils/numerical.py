@@ -74,17 +74,22 @@ def receptive_field(k: int, l: int) -> int:
     return (k - 1) ** (l - 1) + receptive_field(k, l - 1)
 
 
-def make_divisible(value: float, divisor: int) -> int:
+def make_divisible(value: float, divisor: int, round_limit: float = 0) -> int:
     """round value to the nearest multiple of divisor, at least divisor
 
     Args:
         value (float): value to round, e.g. scaled channel size
         divisor (int): divisor
+        round_limit (float, optional): add one more divisor if result < round_limit * value, e.g. 0.9 in tf mobilenet. Defaults to 0.
 
     Returns:
         int: nearest multiple of divisor
     """
-    return max(divisor, int(value + divisor / 2) // divisor * divisor)
+    new_value = max(divisor, int(value + divisor / 2) // divisor * divisor)
+    if new_value < round_limit * value:
+        new_value += divisor
+
+    return new_value
 
 
 def generate_grid(
