@@ -37,8 +37,12 @@ class DenseNet(ModelBase):
 
     @property
     def feature_dim(self) -> int:
-        # output of the last dense block, available after build_blocks
-        return self.blocks[-1][0].output_channel
+        # stem width, each dense block adds growth_rate * num_layer, each transition compresses
+        channel = 64
+        for num_layer in self.config[:-1]:
+            channel = int((channel + self.growth_rate * num_layer) * self.compression_ratio)
+
+        return channel + self.growth_rate * self.config[-1]
 
     @property
     def config(self) -> tuple[int]:
