@@ -3,45 +3,51 @@ from itertools import pairwise
 from torch import nn
 from torchlake.common.models.model_base import ModelBase
 from torchvision.ops import Conv2dNormActivation
+from torchlake.common.models.flatten import FlattenFeature
 
 
 class Extraction(ModelBase):
+    """Extraction, the 20 convolution layers backbone of YOLOV1 pretrained on ImageNet [1506.02640],
+    inspired by GoogLeNet but replaces inception modules with 1x1 reduction layers followed by 3x3 convolution layers.
+    The layers follow darknet extraction.cfg.
+    """
 
     @property
     def feature_dim(self) -> int:
         return 1024
 
     @property
-    def config(self) -> list[list[list[int]]]:
-        return [
-            [
-                [192],
-                [128, 1],
-                [256, 3],
-                [256, 1],
-                [512, 3],
-            ],
-            [
-                [512],
-                [256, 1],
-                [512, 3],
-                [256, 1],
-                [512, 3],
-                [256, 1],
-                [512, 3],
-                [256, 1],
-                [512, 3],
-                [512, 1],
-                [1024, 3],
-            ],
-            [
-                [1024],
-                [512, 1],
-                [1024, 3],
-                [512, 1],
-                [1024, 3],
-            ],
-        ]
+    def config(self) -> tuple[tuple[tuple[int]]]:
+        # hidden dim, kernel size
+        return (
+            (
+                (192,),
+                (128, 1),
+                (256, 3),
+                (256, 1),
+                (512, 3),
+            ),
+            (
+                (512,),
+                (256, 1),
+                (512, 3),
+                (256, 1),
+                (512, 3),
+                (256, 1),
+                (512, 3),
+                (256, 1),
+                (512, 3),
+                (512, 1),
+                (1024, 3),
+            ),
+            (
+                (1024,),
+                (512, 1),
+                (1024, 3),
+                (512, 1),
+                (1024, 3),
+            ),
+        )
 
     def build_foot(self, input_channel: int):
         self.foot = nn.Sequential(
@@ -65,11 +71,11 @@ class Extraction(ModelBase):
         )
 
     def build_blocks(self):
-        blocks = []
-        for stage_idx, stage in enumerate(self.config):
-            for prev_block, next_block in pairwise(stage):
+        self.blocks = nn.Sequential()
+        for stage_idx, stage_cfg in enumerate(self.config):
+            for prev_block, next_block in pairwise(stage_cfg):
                 in_c, out_c, kernel = prev_block[0], next_block[0], next_block[1]
-                blocks.append(
+                self.blocks.append(
                     Conv2dNormActivation(
                         in_c,
                         out_c,
@@ -80,20 +86,17 @@ class Extraction(ModelBase):
                 )
 
             if stage_idx != len(self.config) - 1:
-                blocks.append(nn.MaxPool2d(2, 2))
+                self.blocks.append(nn.MaxPool2d(2, 2))
 
-        self.blocks = nn.Sequential(*blocks)
-
-    # def build_head(self, output_size: int):
-    #     self.head = nn.Sequential(
-    #         Conv2dNormActivation(
-    #             self.feature_dim,
-    #             output_size,
-    #             1,
-    #             padding=1,
-    #             norm_layer=None,
-    #             activation_layer=lambda: nn.LeakyReLU(0.1),
-    #             inplace=None,
-    #         ),
-    #         FlattenFeature(),
-    #     )
+    def build_head(self, output_size: int):
+        self.head = nn.Sequential(
+            Conv2dNormActivation(
+                self.feature_dim,
+                output_size,
+                1,
+                norm_layer=None,
+                activation_layer=lambda: nn.LeakyReLU(0.1),
+                inplace=None,
+            ),
+            FlattenFeature(),
+        )

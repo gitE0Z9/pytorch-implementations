@@ -42,14 +42,14 @@ class ExtractionFeatureExtractor(ExtractorBase):
             for param in feature_extractor.parameters():
                 param.requires_grad = False
 
-        del feature_extractor.head[-1]
+        del feature_extractor.head
 
         return feature_extractor
 
     def forward(
         self,
         img: torch.Tensor,
-        target_layer_names: Literal["0_1", "1_1", "2_1", "3_1", "output"],
+        target_layer_names: Literal["0_1", "1_1", "2_1", "3_1"],
     ) -> list[torch.Tensor]:
         if self.layer_type != "block":
             raise NotImplementedError
@@ -70,10 +70,6 @@ class ExtractionFeatureExtractor(ExtractorBase):
                     features.append(y)
 
         if "3_1" in target_layer_names:
-            features.append(y)
-
-        if "output" in target_layer_names:
-            y = self.feature_extractor.head(y)
             features.append(y)
 
         return features
