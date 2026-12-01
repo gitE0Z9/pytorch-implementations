@@ -4,7 +4,6 @@ from typing import Literal
 import torch
 from torch import nn
 from torchlake.common.models.feature_extractor_base import ExtractorBase
-from torchvision.ops import Conv2dNormActivation
 
 from .model import DarkNet19
 
@@ -19,7 +18,7 @@ class DarkNet19FeatureExtractor(ExtractorBase):
         """darknet19 feature extractor
 
         Args:
-            layer_type (Literal["last_conv", "block"]): extract which type of layer
+            layer_type (Literal["last_conv", "block"]): extract which type of layer, "last_conv" takes each stage before its maxpool, "block" takes it after
             weight_path (Path|str|None, optional): path to pytorch weight file. Defaults to None.
             trainable (bool, optional): backbone is trainable or not. Defaults to True.
         """

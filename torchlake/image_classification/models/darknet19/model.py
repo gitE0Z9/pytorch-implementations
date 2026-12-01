@@ -6,6 +6,8 @@ from .network import BottleNeck
 
 
 class DarkNet19(ModelBase):
+    """DarkNet19, the backbone of YOLOV2 [1612.08242], the layers follow darknet darknet19.cfg"""
+
     @property
     def feature_dim(self) -> int:
         return 1024
