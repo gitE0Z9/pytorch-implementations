@@ -64,9 +64,8 @@ class RepVGG(ModelBase):
         if self._config:
             return self._config
 
-        # official specs: DingXiaoH/RepVGG repvgg.py, paper table 3
-        # width of stage 2-5 is [64a, 128a, 256a, 512b], the stem is min(64, 64a), scaled down only
-        # the first stage is the stem, a single block with stride 2
+        # official specs: DingXiaoH/RepVGG repvgg.py, b2g2, b3g2 and d2se are official-only
+        # first stage is the stem of width min(64, 64a), stage 2-5 are [64a, 128a, 256a, 512b]
         return {
             "a0": (
                 StageArgs(64, 0.75, 1, 1, False),
@@ -125,14 +124,14 @@ class RepVGG(ModelBase):
                 StageArgs(512, 5.0, 1, 1, False),
             ),
             "b2g2": (
-                StageArgs(64, 1.0, 1, 2, False),
+                StageArgs(64, 1.0, 1, 1, False),
                 StageArgs(64, 2.5, 4, 2, False),
                 StageArgs(128, 2.5, 6, 2, False),
                 StageArgs(256, 2.5, 16, 2, False),
                 StageArgs(512, 5.0, 1, 2, False),
             ),
             "b2g4": (
-                StageArgs(64, 1.0, 1, 4, False),
+                StageArgs(64, 1.0, 1, 1, False),
                 StageArgs(64, 2.5, 4, 4, False),
                 StageArgs(128, 2.5, 6, 4, False),
                 StageArgs(256, 2.5, 16, 4, False),
@@ -159,6 +158,8 @@ class RepVGG(ModelBase):
                 StageArgs(256, 3.0, 16, 4, False),
                 StageArgs(512, 5.0, 1, 4, False),
             ),
+            # repo only, not paper
+            # https://github.com/DingXiaoH/RepVGG/blob/eae7c5204001eaf195bbe2ee72fb6a37855cce33/repvgg.py#L253-L255
             "d2se": (
                 StageArgs(64, 1.0, 1, 1, True),
                 StageArgs(64, 2.5, 8, 1, True),
