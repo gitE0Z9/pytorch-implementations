@@ -90,6 +90,13 @@ class ExtractorBase(nn.Module, ABC):
             nn.Module: model
         """
 
+    def train(self, mode: bool = True):
+        super().train(mode)
+        if not self.trainable:
+            self.feature_extractor.eval()
+
+        return self
+
     def fix_target_layers(self, layer_names: list[str]):
         self.forward = partial(
             self.forward,
