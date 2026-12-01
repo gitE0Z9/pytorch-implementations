@@ -3,6 +3,7 @@ from typing import Literal
 
 import torch
 from torch import nn
+
 from torchlake.common.models.feature_extractor_base import ExtractorBase
 
 from .model import DarkNet19

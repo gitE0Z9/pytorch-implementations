@@ -1,6 +1,7 @@
 from torch import nn
-from torchlake.common.models.model_base import ModelBase
 from torchvision.ops import Conv2dNormActivation
+
+from torchlake.common.models.model_base import ModelBase
 
 from .network import BottleNeck
 

@@ -2,8 +2,10 @@ from pathlib import Path
 from typing import Literal
 
 import torch
-from torchlake.common.models.feature_extractor_base import ExtractorBase
 from torchvision.ops import Conv2dNormActivation
+
+from torchlake.common.models.feature_extractor_base import ExtractorBase
+
 from .model import DarkNet53
 
 
@@ -59,20 +61,19 @@ class DarkNet53FeatureExtractor(ExtractorBase):
 
         y = self.feature_extractor.foot(y)
 
+        # a stage is a stride 2 conv followed by residual blocks
+        # so a stage ends right before the next stride 2 conv
         stage_count = 0
         for layer in self.feature_extractor.blocks:
-            extract_cond = (
-                isinstance(layer, Conv2dNormActivation)
-                and f"{stage_count}_1" in target_layer_names
-            )
+            if isinstance(layer, Conv2dNormActivation):
+                if f"{stage_count - 1}_1" in target_layer_names:
+                    features.append(y)
+                stage_count += 1
 
             y = layer(y)
 
-            if self.layer_type == "block" and extract_cond:
-                features.append(y)
-
-            if isinstance(layer, Conv2dNormActivation):
-                stage_count += 1
+        if f"{stage_count - 1}_1" in target_layer_names:
+            features.append(y)
 
         if "output" in target_layer_names:
             y = self.feature_extractor.head(y)

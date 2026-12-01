@@ -3,16 +3,10 @@ from typing import Literal, NamedTuple
 from torch import nn
 from torchvision.ops import Conv2dNormActivation
 
+from torchlake.common.models import ConvBNReLU
 from torchlake.common.models.model_base import ModelBase
 
-from torchlake.common.models import ConvBNReLU
-
-from .network import (
-    DenseHarDBlock,
-    HarDBlock,
-    InvertedTransition,
-    get_harmonic_links,
-)
+from .network import DenseHarDBlock, HarDBlock, InvertedTransition, get_harmonic_links
 
 
 class StemArgs(NamedTuple):
@@ -200,7 +194,7 @@ class DenseHarDNet(ModelBase):
         self,
         input_channel: int = 3,
         output_size: int = 1,
-        transition_reduction: float = 0.85,
+        reduction_ratio: float = 0.85,
         key: Literal["96s", "96l", "117s", "117l", "138s", "138l"] = "96s",
         config: tuple[DenseStageArgs] | None = None,
     ):
@@ -215,7 +209,7 @@ class DenseHarDNet(ModelBase):
             key (Literal["96s", "96l", "117s", "117l", "138s", "138l"], optional): model variant, s and l mean small and large. Defaults to "96s".
             config (tuple[DenseStageArgs] | None, optional): stage config, a stage per stride from 4 to 32. Defaults to None.
         """
-        self.reduction_ratio = transition_reduction
+        self.reduction_ratio = reduction_ratio
         self.key = key
         self._config = config
         super().__init__(input_channel, output_size)

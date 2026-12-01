@@ -1,4 +1,5 @@
 from itertools import pairwise
+
 import torch
 from torch import nn
 from torchvision.ops import Conv2dNormActivation

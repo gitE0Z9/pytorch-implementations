@@ -1,6 +1,5 @@
 import pytest
 import torch
-from torch.testing import assert_close
 
 from ..models.darknet19.feature_extractor import DarkNet19FeatureExtractor
 from ..models.darknet19.model import DarkNet19

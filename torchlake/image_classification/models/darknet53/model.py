@@ -1,32 +1,34 @@
 from torch import nn
+from torchvision.ops import Conv2dNormActivation
+
 from torchlake.common.models.model_base import ModelBase
 from torchlake.common.models.residual import ResBlock
-from torchvision.ops import Conv2dNormActivation
 
 from .network import DarkNetBlock
 
 
 class DarkNet53(ModelBase):
+    """DarkNet53, the backbone of YOLOV3 [1804.02767], the layers follow darknet darknet53.cfg"""
 
     @property
     def feature_dim(self) -> int:
         return 1024
 
     @property
-    def config(self) -> list[list[list[int]]]:
-        return [
-            # channel, block number
+    def config(self) -> tuple[tuple[tuple[int]]]:
+        # channel, block number
+        return (
             # stage 0
-            [32, 1],
+            (32, 1),
             # stage 1
-            [64, 2],
+            (64, 2),
             # stage 2
-            [128, 8],
+            (128, 8),
             # stage 3
-            [256, 8],
+            (256, 8),
             # stage 4
-            [512, 4],
-        ]
+            (512, 4),
+        )
 
     def build_foot(self, input_channel: int):
         self.foot = nn.Sequential(

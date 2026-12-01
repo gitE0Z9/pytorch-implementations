@@ -1,9 +1,10 @@
 from itertools import pairwise
 
 from torch import nn
-from torchlake.common.models.model_base import ModelBase
 from torchvision.ops import Conv2dNormActivation
+
 from torchlake.common.models.flatten import FlattenFeature
+from torchlake.common.models.model_base import ModelBase
 
 
 class Extraction(ModelBase):

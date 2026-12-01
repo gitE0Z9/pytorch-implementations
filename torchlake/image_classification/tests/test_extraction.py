@@ -1,5 +1,4 @@
 import torch
-from torch.testing import assert_close
 
 from ..models.extraction import Extraction, ExtractionFeatureExtractor
 
