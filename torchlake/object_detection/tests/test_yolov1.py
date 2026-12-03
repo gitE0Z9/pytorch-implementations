@@ -1,14 +1,13 @@
 import random
 
+import pytest
 import torch
-from torch.testing import assert_close
 
-from torchlake.common.models import ResNetFeatureExtractor
 from torchlake.image_classification.models.extraction import ExtractionFeatureExtractor
 
 from ..constants.schema import DetectorContext
-from ..models.yolov1.loss import YOLOLoss
-from ..models.yolov1.model import YOLOV1, YOLOV1Modified
+from ..models.yolov1.loss import YOLOv1Loss
+from ..models.yolov1.model import YOLOV1
 
 BATCH_SIZE = 2
 INPUT_CHANNEL = 3
@@ -30,35 +29,20 @@ OUTPUT_SIZE = CONTEXT.num_classes + CONTEXT.num_anchors * 5
 
 
 class TestModel:
-    def test_forward_shape_yolov1_original(self):
+    @pytest.mark.parametrize("head_type", ["fc", "conv"])
+    def test_yolov1_forward_shape(self, head_type: str):
         x = torch.rand(BATCH_SIZE, INPUT_CHANNEL, IMAGE_SIZE, IMAGE_SIZE)
         backbone = ExtractionFeatureExtractor("block", trainable=False)
         backbone.fix_target_layers(["3_1"])
 
-        model = YOLOV1(backbone, CONTEXT)
+        model = YOLOV1(backbone, CONTEXT, head_type=head_type)
 
         output: torch.Tensor = model(x)
-        assert_close(
-            output.shape,
-            torch.Size([BATCH_SIZE, OUTPUT_SIZE, GRID_SIZE, GRID_SIZE]),
-        )
-
-    def test_forward_shape_yolov1_modified(self):
-        x = torch.rand(BATCH_SIZE, INPUT_CHANNEL, IMAGE_SIZE, IMAGE_SIZE)
-        backbone = ResNetFeatureExtractor("resnet18", "block", False)
-        backbone.fix_target_layers(["4_1"])
-
-        model = YOLOV1Modified(backbone, CONTEXT)
-
-        output: torch.Tensor = model(x)
-        assert_close(
-            output.shape,
-            torch.Size([BATCH_SIZE, OUTPUT_SIZE, GRID_SIZE, GRID_SIZE]),
-        )
+        assert output.shape == (BATCH_SIZE, OUTPUT_SIZE, GRID_SIZE, GRID_SIZE)
 
 
 class TestLoss:
-    def setup(self):
+    def setup_method(self):
         self.x = torch.rand(
             BATCH_SIZE,
             OUTPUT_SIZE,
@@ -70,8 +54,8 @@ class TestLoss:
                 [
                     random.random(),
                     random.random(),
-                    random.randrange(0, GRID_SIZE),
-                    random.randrange(0, GRID_SIZE),
+                    random.random(),
+                    random.random(),
                     random.randrange(0, NUM_CLASS),
                 ]
                 for _ in range(random.randint(1, MAX_OBJECT_SIZE))
@@ -79,18 +63,14 @@ class TestLoss:
             for _ in range(BATCH_SIZE)
         ]
 
-    def test_forward_yolo_loss(self):
-        self.setup()
-
-        criterion = YOLOLoss(CONTEXT)
+    def test_yolo_v1_loss_forward(self):
+        criterion = YOLOv1Loss(CONTEXT)
 
         loss = criterion(self.x, self.y)
         assert not torch.isnan(loss)
 
-    def test_backward_yolo_loss(self):
-        self.setup()
-
-        criterion = YOLOLoss(CONTEXT)
+    def test_yolo_v1_loss_backward(self):
+        criterion = YOLOv1Loss(CONTEXT)
 
         loss = criterion(self.x, self.y)
         loss.backward()

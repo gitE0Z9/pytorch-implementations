@@ -1,19 +1,19 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
 from torchlake.common.utils.numerical import safe_sqrt
 
 from ...constants.schema import DetectorContext
 from ...utils.train import IOU, build_grid_targets
 
 
-class YOLOLoss(nn.Module):
+class YOLOv1Loss(nn.Module):
     def __init__(
         self,
         context: DetectorContext,
         lambda_coord: float = 5,
         lambda_noobject: float = 0.5,
-        iou_threshold: float = 0.5,
         return_all_loss: bool = False,
     ):
         super().__init__()
@@ -23,8 +23,6 @@ class YOLOLoss(nn.Module):
         self.num_classes = context.num_classes
         self.lambda_coord = lambda_coord
         self.lambda_noobject = lambda_noobject
-        self.epsilon = 1e-5
-        self.iou_threshold = iou_threshold
         self.return_all_loss = return_all_loss
 
     def match(
@@ -35,20 +33,26 @@ class YOLOLoss(nn.Module):
         """find responsible bbox in each cell
 
         Args:
-            pred (torch.Tensor): coord & class logit, shape is (batch size, num anchor, 4+1+num class, h, w)
+            pred (torch.Tensor): coord & confidence, shape is (batch size, num bbox, 4+1, h, w)
             gt (torch.Tensor): groundtruth, shape is (batch size, 1, 4+1+num class, h, w)
 
         Returns:
-            tuple[torch.Tensor, torch.Tensor]: matched ious, responsible bbox, shape is (batch size, num anchor, 1, h, w)
+            tuple[torch.Tensor, torch.Tensor]: matched ious, responsible bbox, shape is (batch size, num bbox, 1, h, w)
         """
+        # xy is offset in cell unit, wh is in image unit, IOU expects both in image unit
+        grid_y, grid_x = pred.shape[-2:]
+        cell_size = pred.new_tensor([1 / grid_x, 1 / grid_y]).view(1, 1, 2, 1, 1)
+        pred_box = torch.cat([pred[:, :, 0:2] * cell_size, pred[:, :, 2:4]], 2)
+        gt_box = torch.cat([gt[:, :, 0:2] * cell_size, gt[:, :, 2:4]], 2)
+
         # N, 2, 1, 7, 7
-        ious = IOU(pred[:, :, 0:4, :, :], gt[:, :, 0:4, :, :])
+        ious = IOU(pred_box, gt_box)
 
         # N, 1, 1, 7, 7
         best_box = ious.argmax(dim=1, keepdim=True)
 
         # N, 2, 1, 7, 7
-        best_box = torch.ones_like(ious).scatter_(1, best_box, 0)
+        best_box = torch.zeros_like(ious).scatter_(1, best_box, 1)
 
         return ious, best_box
 

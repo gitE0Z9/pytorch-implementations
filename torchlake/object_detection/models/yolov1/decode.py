@@ -1,11 +1,12 @@
 import torch
+
 from torchlake.common.utils.numerical import generate_grid
 from torchlake.object_detection.constants.schema import DetectorContext
 
 from ...mixins.decode_yolo import YOLODecodeMixin
 
 
-class Decoder(YOLODecodeMixin):
+class YOLOv1Decoder(YOLODecodeMixin):
     def __init__(self, context: DetectorContext):
         self.context = context
 
@@ -17,11 +18,11 @@ class Decoder(YOLODecodeMixin):
         """decode feature map to original size
 
         Args:
-            pred (torch.Tensor): shape (#batch, 5 + #class, grid_y, grid_x)
+            pred (torch.Tensor): shape (#batch, 5 * #bbox + #class, grid_y, grid_x)
             image_size (tuple[int, int]): (image_y, image_x)
 
         Returns:
-            torch.Tensor: shape (#batch, #anchor * #grid, 5 + #class), in format of (x,y,w,h)
+            torch.Tensor: shape (#batch, #bbox * #grid, 5 + #class), in format of (x,y,w,h)
         """
         num_anchors = self.context.num_anchors
         num_classes = self.context.num_classes
@@ -39,14 +40,14 @@ class Decoder(YOLODecodeMixin):
         # batch_size, 1, boxes * grid_y * grid_x
         cx = (
             feature_map_coord[:, :, 0, :, :]
-            .multiply(input_w)
-            .add(grid_x * stride_x)
+            .add(grid_x)
+            .multiply(stride_x)
             .view(batch_size, 1, -1)
         )
         cy = (
             feature_map_coord[:, :, 1, :, :]
-            .multiply(input_h)
-            .add(grid_y * stride_y)
+            .add(grid_y)
+            .multiply(stride_y)
             .view(batch_size, 1, -1)
         )
         w = feature_map_coord[:, :, 2, :, :].multiply(input_w).view(batch_size, 1, -1)
@@ -63,4 +64,5 @@ class Decoder(YOLODecodeMixin):
         )
 
         # batch_size, boxes * grid_y * grid_x, 5+C
-        return torch.cat([x, y, w, h, conf, prob], 1).transpose(1, 2)
+        # call float() if model is amp trained
+        return torch.cat([x, y, w, h, conf, prob], 1).transpose(1, 2).float()
