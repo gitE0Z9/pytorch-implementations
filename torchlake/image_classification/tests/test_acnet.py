@@ -16,12 +16,17 @@ FEATURE_MAP_SIZE = 7
 
 class TestNetwork:
     @pytest.mark.parametrize(
-        "input_channel,output_channel,kernel,stride,groups",
+        "input_channel,output_channel,kernel,stride,padding,groups,output_map_size",
         [
-            [16, 32, 3, 1, 1],
-            [16, 32, 3, 2, 1],
-            [16, 16, 5, 1, 1],
-            [16, 16, 3, 2, 16],
+            [16, 32, 3, 1, None, 1, 7],
+            [16, 32, 3, 2, None, 1, 4],
+            [16, 16, 5, 1, None, 1, 7],
+            [16, 16, 3, 2, None, 16, 4],
+            [16, 32, 3, 1, 0, 1, 5],
+            [16, 32, 5, 1, 0, 1, 3],
+            [16, 32, 5, 1, 1, 1, 5],
+            [16, 32, 5, 2, 0, 1, 2],
+            [16, 32, 3, 1, 2, 1, 9],
         ],
     )
     def test_acb_forward_shape(
@@ -30,11 +35,12 @@ class TestNetwork:
         output_channel: int,
         kernel: int,
         stride: int,
+        padding: int | None,
         groups: int,
+        output_map_size: int,
     ):
-        output_map_size = ceil(FEATURE_MAP_SIZE / stride)
         x = torch.randn(BATCH_SIZE, input_channel, FEATURE_MAP_SIZE, FEATURE_MAP_SIZE)
-        model = ACB(input_channel, output_channel, kernel, stride, groups)
+        model = ACB(input_channel, output_channel, kernel, stride, padding, groups)
         y = model(x)
 
         assert y.shape == (BATCH_SIZE, output_channel, output_map_size, output_map_size)
@@ -72,12 +78,17 @@ class TestModel:
 
 class TestReparametrize:
     @pytest.mark.parametrize(
-        "input_channel,output_channel,kernel,stride,groups",
+        "input_channel,output_channel,kernel,stride,padding,groups,output_map_size",
         [
-            [16, 32, 3, 1, 1],
-            [16, 32, 3, 2, 1],
-            [16, 16, 5, 1, 1],
-            [16, 16, 3, 2, 16],
+            [16, 32, 3, 1, None, 1, 7],
+            [16, 32, 3, 2, None, 1, 4],
+            [16, 16, 5, 1, None, 1, 7],
+            [16, 16, 3, 2, None, 16, 4],
+            [16, 32, 3, 1, 0, 1, 5],
+            [16, 32, 5, 1, 0, 1, 3],
+            [16, 32, 5, 1, 1, 1, 5],
+            [16, 32, 5, 2, 0, 1, 2],
+            [16, 32, 3, 1, 2, 1, 9],
         ],
     )
     def test_acb(
@@ -86,10 +97,12 @@ class TestReparametrize:
         output_channel: int,
         kernel: int,
         stride: int,
+        padding: int | None,
         groups: int,
+        output_map_size: int,
     ):
         x = torch.randn(BATCH_SIZE, input_channel, FEATURE_MAP_SIZE, FEATURE_MAP_SIZE)
-        model = ACB(input_channel, output_channel, kernel, stride, groups)
+        model = ACB(input_channel, output_channel, kernel, stride, padding, groups)
         # non-trivial bn statistics
         model.train()
         model(x)
@@ -97,6 +110,7 @@ class TestReparametrize:
         dest = model.reparameterize()
 
         assert isinstance(dest, nn.Conv2d)
+        assert dest(x).shape[-1] == output_map_size
         assert_close(model(x), dest(x))
 
     @pytest.mark.parametrize("key,image_size", [[18, 224], [56, 32]])

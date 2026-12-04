@@ -14,6 +14,7 @@ class ACB(nn.Module):
         output_channel: int,
         kernel: int = 3,
         stride: int = 1,
+        padding: int | None = None,
         groups: int = 1,
     ):
         """asymmetric convolution block of ACNet [1908.03930]
@@ -25,6 +26,7 @@ class ACB(nn.Module):
             output_channel (int): output channel size.
             kernel (int, optional): kernel size. Defaults to 3.
             stride (int, optional): stride. Defaults to 1.
+            padding (int | None, optional): padding of the kxk branch, None means kernel // 2. Defaults to None.
             groups (int, optional): number of groups. Defaults to 1.
         """
         super().__init__()
@@ -32,14 +34,22 @@ class ACB(nn.Module):
         self.output_channel = output_channel
         self.kernel = kernel
         self.stride = stride
+        self.padding = kernel // 2 if padding is None else padding
         self.groups = groups
 
-        # official repo: supports padding smaller than k // 2 by cropping the input of asymmetric branches, here padding is always k // 2
+        # 1xk kernel must slide on the center row of each kxk window, row i - p + k // 2, so its row padding is p - k // 2 (kx1 likewise for columns)
+        # nn.Conv2d rejects negative padding, so a negative value crops the input instead
+        # https://github.com/DingXiaoH/ACNet/blob/748fb0c734b41c48eacaacf7fc5e851e33a63ce8/acnet/acb.py#L22-L32
+        offset = self.padding - kernel // 2
+        self.crop = max(-offset, 0)
+        side_padding = max(offset, 0)
+
         self.square_branch = Conv2dNormActivation(
             input_channel,
             output_channel,
             kernel,
             stride,
+            padding=self.padding,
             groups=groups,
             activation_layer=None,
         )
@@ -48,7 +58,7 @@ class ACB(nn.Module):
             output_channel,
             (1, kernel),
             stride,
-            padding=(0, kernel // 2),
+            padding=(side_padding, self.padding),
             groups=groups,
             activation_layer=None,
         )
@@ -57,14 +67,19 @@ class ACB(nn.Module):
             output_channel,
             (kernel, 1),
             stride,
-            padding=(kernel // 2, 0),
+            padding=(self.padding, side_padding),
             groups=groups,
             activation_layer=None,
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        c = self.crop
+        x_h, x_v = (x[:, :, c:-c, :], x[:, :, :, c:-c]) if c > 0 else (x, x)
+
         return (
-            self.square_branch(x) + self.horizontal_branch(x) + self.vertical_branch(x)
+            self.square_branch(x)
+            + self.horizontal_branch(x_h)
+            + self.vertical_branch(x_v)
         )
 
     def reparameterize(self) -> nn.Conv2d:
@@ -79,7 +94,7 @@ class ACB(nn.Module):
             self.output_channel,
             self.kernel,
             self.stride,
-            padding=self.kernel // 2,
+            padding=self.padding,
             groups=self.groups,
             device=device,
         )

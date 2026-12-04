@@ -16,7 +16,7 @@ class ACNet(ResNet):
         config: tuple[ConvBlockArgs] | None = None,
     ):
         """ResNet with asymmetric convolution blocks of ACNet [1908.03930]
-        every 3x3 conv is replaced by ACB, 1x1 and kernels >= 7 stay plain as in official builder.
+        every 3x3 conv is replaced by ACB.
 
         Args:
             input_channel (int, optional): input channel size. Defaults to 3.
@@ -31,13 +31,14 @@ class ACNet(ResNet):
         return (
             self._config
             or {
+                # resnet-18 for imagenet, [1512.03385] Table 1
                 18: (
                     ConvBlockArgs(64, 64, 2, ACConvBlock),
                     ConvBlockArgs(64, 128, 2, ACConvBlock),
                     ConvBlockArgs(128, 256, 2, ACConvBlock),
                     ConvBlockArgs(256, 512, 2, ACConvBlock),
                 ),
-                # resnet-56 for cifar [1512.03385] section 4.2
+                # resnet-56 for cifar, [1512.03385] section 4.2
                 56: (
                     ConvBlockArgs(16, 16, 9, ACConvBlock),
                     ConvBlockArgs(16, 32, 9, ACConvBlock),
@@ -47,16 +48,22 @@ class ACNet(ResNet):
         )
 
     def build_foot(self, input_channel: int):
-        # imagenet: 7x7 stem stays plain, official builder skips kernels >= 7
+        # paper: adds 1x3 and 3x1 branches even to AlexNet's 11x11 and 5x5 layers (section 4.2)
+        # official repo: keeps nn.Conv2d for kernel size 1 or >= 7, only other sizes become ACB, followed here
+        # https://github.com/DingXiaoH/ACNet/blob/748fb0c734b41c48eacaacf7fc5e851e33a63ce8/acnet/acnet_builder.py#L36-L38
         if self.key == 18:
             super().build_foot(input_channel)
-            return
-
-        # cifar: 3x3 stem, no max pooling
-        self.foot = nn.Sequential(
-            ACB(input_channel, self.config[0].input_dim, 3),
-            nn.ReLU(True),
-        )
+        elif self.key == 56:
+            # stem of resnet for cifar is a single 3x3 conv without max pooling [1512.03385] section 4.2
+            # since kernel size does not match the above rule, swap conv with acb
+            self.foot = nn.Sequential(
+                ACB(input_channel, self.config[0].input_dim, 3),
+                nn.ReLU(True),
+            )
+        else:
+            raise ValueError(
+                f"key {self.key} is not supported. Only 18 and 56 are supported"
+            )
 
     def reparameterize(self) -> "ACNet":
         """fuse branches of every ACB into a single conv, for inference only
