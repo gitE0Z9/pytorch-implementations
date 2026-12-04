@@ -14,10 +14,11 @@
 
 套件名: `common`
 
-| Model      | Article Link                                                                                                  | Package        |
-| ---------- | ------------------------------------------------------------------------------------------------------------- | -------------- |
-| K-Means    | -                                                                                                             | ``kmeans``     |
-| Kernel PCA | [medium](https://medium.com/@acrocanthosaurus627/language-model-from-scratch-with-pytorch-glove-6dea3f65bc7a) | ``kernel_pca`` |
+| Model                  | Article Link                                                                                                  | Package        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------- | -------------- |
+| K-Means                | -                                                                                                             | ``kmeans``     |
+| Kernel PCA             | [medium](https://medium.com/@acrocanthosaurus627/language-model-from-scratch-with-pytorch-glove-6dea3f65bc7a) | ``kernel_pca`` |
+| Coordinate convolution |                                                                                                               | ``coord_conv`` |
 
 ### 圖像分類
 
