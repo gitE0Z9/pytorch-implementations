@@ -1,5 +1,6 @@
 import torch
 from torch import nn
+
 from torchlake.common.models.model_base import ModelBase
 
 from .network import Highway, SkipRNN, TemporalAttention

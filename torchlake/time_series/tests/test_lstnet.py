@@ -2,7 +2,7 @@ import pytest
 import torch
 
 from ..models.lstnet.model import LSTNet
-from ..models.lstnet.network import TemporalAttention, SkipRNN, Highway
+from ..models.lstnet.network import Highway, SkipRNN, TemporalAttention
 
 BATCH_SIZE = 2
 HIDDEN_DIM = 100
