@@ -2,8 +2,7 @@ import torch
 from torch import nn
 
 from torchlake.common.helpers.counter import CooccurrenceCounter
-from torchlake.common.models import KernelPCA
-from torchlake.common.models.kernel_pca import KernelEnum
+from torchlake.common.models.kernel_pca import KernelEnum, KernelPCA
 
 
 class HellingerPCA(nn.Module):

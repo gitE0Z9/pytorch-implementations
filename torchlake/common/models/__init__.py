@@ -4,7 +4,7 @@ from .ds_conv import DepthwiseSeparableConv2d
 from .flatten import FlattenFeature
 from .highway import HighwayLayer
 from .imagenet_normalization import ImageNetNormalization
-from .kernel_pca import KernelPCA
+
 
 from .l2_norm import L2Norm
 from .mobilenet_feature_extractor import MobileNetFeatureExtractor
@@ -38,7 +38,6 @@ __all__ = [
     "ViTFeatureExtractor",
     "ConvBNReLU",
     "ConvINReLU",
-    "KernelPCA",
     "MultiKernelConvModule",
     "L2Norm",
     "PositionEncoding1d",
