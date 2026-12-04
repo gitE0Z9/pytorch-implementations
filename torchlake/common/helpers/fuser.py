@@ -14,8 +14,9 @@ def pad_conv(dest: CONV_TYPE, target_shape: tuple[int]):
         target_conv (CONV_TYPE): convolution layer of target
     """
     # modified weight
+    # F.pad starts from the last dimension
     padded_size = []
-    for s1, s2 in zip(dest.kernel_size, target_shape):
+    for s1, s2 in zip(reversed(dest.kernel_size), reversed(target_shape)):
         padded_size.extend([abs(s2 - s1) // 2] * 2)
     dest.weight.data = F.pad(dest.weight.data, padded_size)
 
@@ -135,37 +136,52 @@ def convert_bn_to_conv(bn: BN_TYPE, dest: CONV_TYPE):
 
 
 def fuse_sequential_convs(*convs: CONV_TYPE, dest: CONV_TYPE):
-    """fuse sequential convolutions
-    e.g. 3x3 -> 3x3 -> 3x3
+    """fuse sequential 2d convolutions with stride 1 and the same groups into one convolution
+    e.g. 1x1 -> 3x3 -> 1x1, kernel size of dest is sum(k) - len(convs) + 1
+
+    exact everywhere only if no convolution except the first is padded, i.e. all convs after the first are 1x1,
+    or the leading convs are bias-free 1x1, since zero padding between convs is not a convolution;
+    otherwise exact in the interior, at least sum(k // 2 of later convs) pixels away from the border.
 
     Args:
         dest (CONV_TYPE): convolution layer as destination
     """
-    identity_conv(dest)
-    # 1 means input channel, last term means spatial dimension
-    spatial_dim = len(dest.kernel_size)
-    expanded = [1] * (1 + spatial_dim)
-
-    # w_sort_convs = sorted(list(convs), key=lambda conv: conv.weight.data.size(-1))
-    # max_w = w_sort_convs[-1].weight.data.size(-1)
-    # for i, conv in enumerate(w_sort_convs[:-1]):
-    #     if conv.weight.data.size(-1) < max_w:
-    #         pad_conv(w_sort_convs[i], w_sort_convs[-1])
-
-    w = dest.weight.data
-    b = dest.bias.data if dest.bias is not None else 1
+    groups = dest.groups
     for conv in convs:
-        w *= conv.weight.data
+        assert all(s == 1 for s in conv.stride), "only stride 1 is supported"
+        assert conv.groups == groups, "all convs should have the same groups as dest"
 
+    w = convs[0].weight.data
+    b = (
+        convs[0].bias.data
+        if convs[0].bias is not None
+        else torch.zeros(w.size(0), device=w.device, dtype=w.dtype)
+    )
+    for conv in convs[1:]:
+        w2 = conv.weight.data
+        k2 = w2.shape[-1]
+        # composition of cross correlations is cross correlation with kernel w2 convolved with w,
+        # computed groupwise, batch is input channel of w and channel is output channel of w
+        w = torch.cat(
+            [
+                F.conv2d(
+                    w1_g.transpose(0, 1),
+                    w2_g.flip(-2, -1),
+                    padding=k2 - 1,
+                ).transpose(0, 1)
+                for w1_g, w2_g in zip(w.chunk(groups), w2.chunk(groups))
+            ]
+        )
+        # bias of previous conv is a constant map, so it passes through w2 as w2 summed over space
+        b = torch.cat(
+            [
+                w2_g.sum((-2, -1)) @ b_g
+                for w2_g, b_g in zip(w2.chunk(groups), b.chunk(groups))
+            ]
+        )
         if conv.bias is not None:
-            b = b.view(-1, *expanded)
-            b = b * conv.weight.data
-            b += conv.bias.data.view(-1, *expanded)
+            b = b + conv.bias.data
 
-    if not isinstance(b, torch.Tensor):
-        b = 0
-
-    # fusion
     dest.weight.data.copy_(w)
     if dest.bias is not None:
         dest.bias.data.copy_(b)
@@ -183,11 +199,11 @@ def fuse_sum_parallel_convs(*convs: CONV_TYPE, dest: CONV_TYPE):
     """
     empty_conv(dest)
 
-    w_sort_convs = sorted(list(convs), key=lambda conv: conv.weight.data.size(-1))
-    max_w = w_sort_convs[-1].weight.data.size(-1)
-    for i, conv in enumerate(w_sort_convs[:-1]):
-        if conv.weight.data.size(-1) < max_w:
-            pad_conv(w_sort_convs[i], w_sort_convs[-1].kernel_size)
+    # pad every kernel to the largest size of each spatial dimension, asymmetric kernels included
+    target_shape = tuple(max(sizes) for sizes in zip(*(conv.kernel_size for conv in convs)))
+    for conv in convs:
+        if tuple(conv.kernel_size) != target_shape:
+            pad_conv(conv, target_shape)
 
     w = sum(conv.weight.data for conv in convs)
     b = sum(conv.bias.data for conv in convs if conv.bias is not None)
@@ -209,11 +225,11 @@ def fuse_concat_parallel_convs(*convs: CONV_TYPE, dest: CONV_TYPE):
     """
     empty_conv(dest)
 
-    w_sort_convs = sorted(list(convs), key=lambda conv: conv.weight.data.size(-1))
-    max_w = w_sort_convs[-1].weight.data.size(-1)
-    for i, conv in enumerate(w_sort_convs[:-1]):
-        if conv.weight.data.size(-1) < max_w:
-            pad_conv(w_sort_convs[i], w_sort_convs[-1].kernel_size)
+    # pad every kernel to the largest size of each spatial dimension, asymmetric kernels included
+    target_shape = tuple(max(sizes) for sizes in zip(*(conv.kernel_size for conv in convs)))
+    for conv in convs:
+        if tuple(conv.kernel_size) != target_shape:
+            pad_conv(conv, target_shape)
 
     w = torch.cat([conv.weight.data for conv in convs])
     b = [conv.bias.data for conv in convs if conv.bias is not None]

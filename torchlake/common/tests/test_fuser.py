@@ -74,8 +74,22 @@ class TestFuseConv:
             [6, 6, 6],
         ],
     )
-    @pytest.mark.parametrize("kernels", [[1, 3], [3, 1], [1, 1], [3, 3]])
-    @pytest.mark.parametrize("bias", [True, False])
+    @pytest.mark.parametrize(
+        "kernels,bias,margin",
+        [
+            # exact everywhere
+            [[1, 3], False, 0],
+            [[3, 1], True, 0],
+            [[1, 1], True, 0],
+            [[1, 1, 3], False, 0],
+            [[3, 1, 1], True, 0],
+            # zero padding between convs or bias before a padded conv, exact in the interior
+            [[1, 3], True, 1],
+            [[3, 3], False, 1],
+            [[3, 3], True, 1],
+            [[3, 5, 1], True, 2],
+        ],
+    )
     def test_sequential_convs(
         self,
         in_c: int,
@@ -83,8 +97,10 @@ class TestFuseConv:
         groups: int,
         kernels: list[int],
         bias: bool,
+        margin: int,
     ):
         self.setUp(in_c)
+        fused_kernel = sum(kernels) - len(kernels) + 1
 
         layers = nn.Sequential(
             *[
@@ -103,17 +119,18 @@ class TestFuseConv:
         layer = nn.Conv2d(
             in_c,
             out_c,
-            max(kernels),
+            fused_kernel,
             1,
-            max(kernels) // 2,
+            fused_kernel // 2,
             groups=groups,
             bias=bias,
         )
 
         fuse_sequential_convs(*layers, dest=layer)
 
-        y = layers(self.x)
-        y_prime = layer(self.x)
+        interior = slice(margin, self.x.size(-1) - margin)
+        y = layers(self.x)[..., interior, interior]
+        y_prime = layer(self.x)[..., interior, interior]
 
         assert_close(y, y_prime)
 
