@@ -97,7 +97,7 @@ class TestReparametrize:
         dest = model.reparameterize()
 
         assert isinstance(dest, nn.Conv2d)
-        assert_close(model(x), dest(x), rtol=1e-4, atol=1e-4)
+        assert_close(model(x), dest(x))
 
     @pytest.mark.parametrize("key,image_size", [[18, 224], [56, 32]])
     def test_acnet(self, key: int, image_size: int):
@@ -105,7 +105,7 @@ class TestReparametrize:
         model = ACNet(INPUT_CHANNEL, OUTPUT_SIZE, key=key).eval()
         dest = model.reparameterize()
 
-        assert_close(model(x), dest(x), rtol=1e-4, atol=1e-4)
+        assert_close(model(x), dest(x))
 
     @pytest.mark.parametrize("key", [18, 56])
     def test_acnet_no_acb_after_reparameterize(self, key: int):
