@@ -41,9 +41,8 @@ class TestNetwork:
         y = model(x)
 
         head_dim = HIDDEN_DIM // NUM_HEAD
-        q = model.wq(x)[0].view(NUM_HEAD, head_dim, h, w) * head_dim**-0.5
-        k = model.wk(x)[0].view(NUM_HEAD, head_dim, h, w)
-        v = model.wv(x)[0].view(NUM_HEAD, head_dim, h, w)
+        q, k, v = model.qkv(x)[0].view(3, NUM_HEAD, head_dim, h, w)
+        q = q * head_dim**-0.5
 
         logits = torch.stack(
             [
@@ -51,8 +50,8 @@ class TestNetwork:
                     q[:, :, i, j]
                     * (
                         k[:, :, a, b]
-                        + model.rel_h[a - i + h - 1]
-                        + model.rel_w[b - j + w - 1]
+                        + model.attention.rel_h[a - i + h - 1]
+                        + model.attention.rel_w[b - j + w - 1]
                     )
                 ).sum(-1)
                 for a in range(h)
@@ -117,5 +116,6 @@ class TestModel:
         model = BoTNet(INPUT_CHANNEL, OUTPUT_SIZE, image_size=IMAGE_SIZE, key=key)
 
         assert [
-            block.block.layers[1].feature_map_size for block in model.blocks[-1]
+            block.block.layers[1].attention.feature_map_size
+            for block in model.blocks[-1]
         ] == expected_map_sizes
