@@ -17,7 +17,7 @@ class MHSA2d(nn.Module):
         Args:
             input_channel (int): input channel size
             output_channel (int): output channel size
-            feature_map_size (tuple[int, int]): height and width of input, relative embeddings are sized by it
+            feature_map_size (tuple[int, int]): height and width of input
             num_head (int, optional): number of heads. Defaults to 4.
         """
         super().__init__()
@@ -32,11 +32,12 @@ class MHSA2d(nn.Module):
         self.wq = nn.Conv2d(input_channel, output_channel, 1, bias=False)
         self.wk = nn.Conv2d(input_channel, output_channel, 1, bias=False)
         self.wv = nn.Conv2d(input_channel, output_channel, 1, bias=False)
-        # embeddings of relative distance from -(L-1) to L-1, shared across heads
-        # official: normal_initializer(head_dim**-0.5) sets the mean by mistake, the comment says stddev is meant
+        # relative offsets -(L-1)..L-1, unclipped unlike [1803.02155], so only feature_map_size is accepted
+        # official repo: head_dim**-0.5 is passed as mean by mistake, std is used here
+        # https://gist.github.com/aravindsrinivas/56359b79f0ce4449bcb04ab4b56a57a2/dfc008b53732196a64d90993b5b5c8fd82fa78bd#file-botnet-py-L113-L121
         self.rel_h = nn.Parameter(torch.randn(2 * h - 1, head_dim) * head_dim**-0.5)
         self.rel_w = nn.Parameter(torch.randn(2 * w - 1, head_dim) * head_dim**-0.5)
-        # index of key position - query position, shifted to non-negative
+        # index: key pos - query pos + L - 1
         self.register_buffer(
             "index_h",
             torch.arange(h)[None, :] - torch.arange(h)[:, None] + h - 1,
@@ -48,7 +49,8 @@ class MHSA2d(nn.Module):
             persistent=False,
         )
 
-        # official: projections are initialized with std 0.01
+        # official repo: qkv init std 0.01
+        # https://gist.github.com/aravindsrinivas/56359b79f0ce4449bcb04ab4b56a57a2/dfc008b53732196a64d90993b5b5c8fd82fa78bd#file-botnet-py-L201-L205
         for layer in (self.wq, self.wk, self.wv):
             nn.init.normal_(layer.weight, std=0.01)
 
@@ -69,7 +71,7 @@ class MHSA2d(nn.Module):
 
         # b, head, h, w, h, w
         logits = torch.einsum("bndyx,bndYX->bnyxYX", q, k)
-        # q^T r, r is split into height and width
+        # content-position logits q r^T, r = r_h + r_w
         logits = (
             logits
             + torch.einsum("bndyx,yYd->bnyxY", q, self.rel_h[self.index_h])[..., None]
@@ -111,7 +113,7 @@ class BoTBottleNeck(nn.Module):
         self.layers = nn.Sequential(
             ConvBNReLU(input_channel, hidden_dim, 1),
             MHSA2d(hidden_dim, hidden_dim, feature_map_size, num_head),
-            # avg pool here
+            # strided: avg pool here
             nn.BatchNorm2d(hidden_dim),
             nn.ReLU(True),
             ConvBNReLU(
@@ -123,10 +125,12 @@ class BoTBottleNeck(nn.Module):
         )
 
         if stride > 1:
-            # ceil mode to match the size of strided 1x1 conv shortcut, same as tf padding same
+            # ceil mode: tf padding same, matches strided 1x1 conv shortcut
+            # https://gist.github.com/aravindsrinivas/56359b79f0ce4449bcb04ab4b56a57a2/dfc008b53732196a64d90993b5b5c8fd82fa78bd#file-botnet-py-L257-L258
             self.layers.insert(2, nn.AvgPool2d(2, 2, ceil_mode=True))
 
-        # official: gamma of the last batch norm is initialized to zero
+        # official repo: last bn gamma init zero
+        # https://gist.github.com/aravindsrinivas/56359b79f0ce4449bcb04ab4b56a57a2/dfc008b53732196a64d90993b5b5c8fd82fa78bd#file-botnet-py-L265-L266
         nn.init.zeros_(self.layers[-1].bn.weight)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:

@@ -24,7 +24,7 @@ class BoTNet(ResNet):
         Args:
             input_channel (int, optional): input channel size. Defaults to 3.
             output_size (int, optional): output size. Defaults to 1.
-            image_size (int, optional): input image size, relative position embeddings of MHSA are sized by the feature map, so the model only accepts this size. Defaults to 224.
+            image_size (int, optional): input image size, the only size accepted. Defaults to 224.
             key (Literal[50, "s1-50"], optional): model variant, s1 uses stride 1 in the last stage. Defaults to 50.
             config (tuple[BottleneckArgs] | None, optional): stage config, layer_cls of each stage can be BoTBottleNeck or BottleNeck. Defaults to None.
         """
@@ -69,7 +69,6 @@ class BoTNet(ResNet):
                     )
 
                 layer = (
-                    # MHSA of the first block works on the feature map before pooling
                     BoTBottleNeck(
                         in_c,
                         hidden_dim,
@@ -85,6 +84,8 @@ class BoTNet(ResNet):
                         expansion_factor=expansion_factor,
                     )
                 )
+                # official repo: projection shortcut of BoT block has relu, likely copied from the next BNReLU, not followed here
+                # https://gist.github.com/aravindsrinivas/56359b79f0ce4449bcb04ab4b56a57a2/dfc008b53732196a64d90993b5b5c8fd82fa78bd#file-botnet-py-L242-L252
                 stage.append(
                     ResBlock(
                         in_c,
