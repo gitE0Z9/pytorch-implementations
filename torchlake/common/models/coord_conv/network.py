@@ -2,7 +2,7 @@ import torch
 from torch import nn
 
 
-class AddCoords(nn.Module):
+class AddCoords2d(nn.Module):
     def __init__(self, with_r: bool = False):
         """concatenate coordinate channels in paper [1807.03247]
         i and j are normalized to [-1, 1], r is the distance to the center
@@ -59,7 +59,7 @@ class CoordConv2d(nn.Module):
         """
         super().__init__()
         self.layers = nn.Sequential(
-            AddCoords(with_r),
+            AddCoords2d(with_r),
             nn.Conv2d(
                 input_channel + (3 if with_r else 2),
                 output_channel,
