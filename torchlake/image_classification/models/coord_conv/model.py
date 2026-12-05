@@ -2,7 +2,7 @@ from typing import Literal
 
 from torchlake.common.models.coord_conv import CoordConv2d
 
-from ..resnet.model import BottleneckArgs, ConvBlockArgs, ResNet
+from ..resnet.model import BottleneckArgs, BasicBlockArgs, ResNet, StemArgs
 
 
 class CoordConvResNet(ResNet):
@@ -13,7 +13,7 @@ class CoordConvResNet(ResNet):
         pre_activation: bool = False,
         key: Literal[18, 34, 50, 101, 152] = 50,
         coord_output_channel: int = 8,
-        config: tuple[ConvBlockArgs | BottleneckArgs] | None = None,
+        config: tuple[BasicBlockArgs | BottleneckArgs | StemArgs] | None = None,
     ):
         """ResNet with an extra CoordConv layer at the beginning [1807.03247]
         the extra layer is a 1x1 CoordConv on image, i, j and r, as in the ImageNet experiment
@@ -24,7 +24,7 @@ class CoordConvResNet(ResNet):
             pre_activation (bool, optional): put activation before convolution layer in paper[1603.05027v3]. Defaults to False.
             key (Literal[18, 34, 50, 101, 152], optional): key of configs. Defaults to 50.
             coord_output_channel (int, optional): output channel size of the CoordConv layer. Defaults to 8.
-            config (tuple[ConvBlockArgs | BottleneckArgs] | None, optional): stage config. Defaults to None.
+            config (tuple[BasicBlockArgs | BottleneckArgs | StemArgs] | None, optional): stage config. Defaults to None.
         """
         self.coord_output_channel = coord_output_channel
         super().__init__(input_channel, output_size, pre_activation, key, config)

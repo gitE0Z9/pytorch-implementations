@@ -4,7 +4,7 @@ from torch import nn
 
 from torchlake.common.models import ResBlock
 
-from ..resnet.network import BottleNeck, ConvBlock
+from ..resnet.network import BottleNeck, BasicBlock
 
 
 def build_residual_unit(
@@ -127,7 +127,7 @@ class MaskBranch(nn.Module):
             ]
         )
         self.post_block = nn.Sequential(
-            ConvBlock(
+            BasicBlock(
                 output_channel,
                 output_channel,
                 pre_activation=True,

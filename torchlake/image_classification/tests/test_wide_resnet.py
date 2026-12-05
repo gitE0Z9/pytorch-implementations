@@ -4,8 +4,8 @@ from typing import Literal
 import pytest
 import torch
 
-from ..models.wide_resnet import WideResNet
-from ..models.wide_resnet.network import DropoutConvBlock
+from ..models.wide_resnet.model import WideResNet
+from ..models.wide_resnet.network import DropoutBasicBlock
 
 BATCH_SIZE = 2
 INPUT_CHANNEL = 3
@@ -24,7 +24,7 @@ class TestNetwork:
     )
     @pytest.mark.parametrize("dropout_prob", [0.1, 0.3, 0.5, 0.7, 0.9])
     @pytest.mark.parametrize("pre_activation", [False, True])
-    def test_dropout_convblock_forward_shape(
+    def test_dropout_basic_block_forward_shape(
         self,
         name: str,
         input_channel: int,
@@ -36,7 +36,7 @@ class TestNetwork:
         OUTPUT_SIZE = ceil(FEATURE_MAP_SIZE / stride)
         x = torch.randn(BATCH_SIZE, input_channel, FEATURE_MAP_SIZE, FEATURE_MAP_SIZE)
 
-        model = DropoutConvBlock(
+        model = DropoutBasicBlock(
             input_channel,
             output_channel,
             stride=stride,

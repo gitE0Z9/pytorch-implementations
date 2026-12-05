@@ -116,7 +116,7 @@ class ACB(nn.Module):
         return dest
 
 
-class ACConvBlock(nn.Module):
+class ACBasicBlock(nn.Module):
     def __init__(
         self,
         input_channel: int,
@@ -124,7 +124,7 @@ class ACConvBlock(nn.Module):
         stride: int = 1,
         pre_activation: bool = False,
     ):
-        """resnet convolution block with ACB of ACNet [1908.03930]
+        """resnet basic block with ACB of ACNet [1908.03930]
         kernel: acb 3x3 -> acb 3x3
         channel: input_channel -> output_channel -> output_channel
 

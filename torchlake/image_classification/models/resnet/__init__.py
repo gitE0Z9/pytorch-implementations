@@ -1,12 +1,23 @@
-from .model import ResNet, ResNetB, ResNetC, ResNetD
-from .network import BottleNeck, BottleNeckB, ConvBlock, ResBlockD
+from .model import (
+    BasicBlockArgs,
+    BottleneckArgs,
+    ResNet,
+    ResNetB,
+    ResNetC,
+    ResNetD,
+    StemArgs,
+)
+from .network import BasicBlock, BottleNeck, BottleNeckB, ResBlockD
 
 __all__ = [
+    "StemArgs",
+    "BasicBlockArgs",
+    "BottleneckArgs",
     "ResNet",
     "ResNetB",
     "ResNetC",
     "ResNetD",
-    "ConvBlock",
+    "BasicBlock",
     "BottleNeck",
     "BottleNeckB",
     "ResBlockD",

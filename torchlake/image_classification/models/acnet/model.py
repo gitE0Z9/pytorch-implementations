@@ -3,8 +3,8 @@ from typing import Literal
 
 from torch import nn
 
-from ..resnet.model import ConvBlockArgs, ResNet
-from .network import ACB, ACConvBlock
+from ..resnet.model import StemArgs, BasicBlockArgs, ResNet
+from .network import ACB, ACBasicBlock
 
 
 class ACNet(ResNet):
@@ -13,7 +13,7 @@ class ACNet(ResNet):
         input_channel: int = 3,
         output_size: int = 1,
         key: Literal[18, 56] = 18,
-        config: tuple[ConvBlockArgs] | None = None,
+        config: tuple[BasicBlockArgs] | None = None,
     ):
         """ResNet with asymmetric convolution blocks of ACNet [1908.03930]
         every 3x3 conv is replaced by ACB.
@@ -22,27 +22,29 @@ class ACNet(ResNet):
             input_channel (int, optional): input channel size. Defaults to 3.
             output_size (int, optional): output size. Defaults to 1.
             key (Literal[18, 56], optional): 18 for imagenet, 56 for cifar. Defaults to 18.
-            config (tuple[ConvBlockArgs] | None, optional): stage config, format is (input_dim, output_dim, number_block, layer_cls). Defaults to None.
+            config (tuple[BasicBlockArgs] | None, optional): stage config. Defaults to None.
         """
         super().__init__(input_channel, output_size, False, key, config)
 
     @property
-    def config(self) -> tuple[ConvBlockArgs]:
+    def config(self) -> tuple[BasicBlockArgs]:
         return (
             self._config
             or {
                 # resnet-18 for imagenet, [1512.03385] Table 1
                 18: (
-                    ConvBlockArgs(64, 64, 2, ACConvBlock),
-                    ConvBlockArgs(64, 128, 2, ACConvBlock),
-                    ConvBlockArgs(128, 256, 2, ACConvBlock),
-                    ConvBlockArgs(256, 512, 2, ACConvBlock),
+                    StemArgs(64),
+                    BasicBlockArgs(64, 2, ACBasicBlock),
+                    BasicBlockArgs(128, 2, ACBasicBlock),
+                    BasicBlockArgs(256, 2, ACBasicBlock),
+                    BasicBlockArgs(512, 2, ACBasicBlock),
                 ),
                 # resnet-56 for cifar, [1512.03385] section 4.2
                 56: (
-                    ConvBlockArgs(16, 16, 9, ACConvBlock),
-                    ConvBlockArgs(16, 32, 9, ACConvBlock),
-                    ConvBlockArgs(32, 64, 9, ACConvBlock),
+                    StemArgs(16),
+                    BasicBlockArgs(16, 9, ACBasicBlock),
+                    BasicBlockArgs(32, 9, ACBasicBlock),
+                    BasicBlockArgs(64, 9, ACBasicBlock),
                 ),
             }[self.key]
         )
@@ -57,7 +59,7 @@ class ACNet(ResNet):
             # stem of resnet for cifar is a single 3x3 conv without max pooling [1512.03385] section 4.2
             # since kernel size does not match the above rule, swap conv with acb
             self.foot = nn.Sequential(
-                ACB(input_channel, self.config[0].input_dim, 3),
+                ACB(input_channel, self.config[0].output_dim, 3),
                 nn.ReLU(True),
             )
         else:

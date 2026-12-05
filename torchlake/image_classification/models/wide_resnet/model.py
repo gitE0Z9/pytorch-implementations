@@ -1,11 +1,12 @@
 from typing import Literal
 
 from torch import nn
+
 from torchlake.common.models import ResBlock
 
-from ..resnet.model import ResNet, ConvBlockArgs, BottleneckArgs
+from ..resnet.model import BasicBlockArgs, BottleneckArgs, ResNet, StemArgs
 from ..resnet.network import BottleNeck
-from .network import DropoutConvBlock
+from .network import DropoutBasicBlock
 
 
 class WideResNet(ResNet):
@@ -18,7 +19,7 @@ class WideResNet(ResNet):
         dropout_prob: float = 0,
         pre_activation: bool = True,
         key: Literal["wrn", 50, 101, 152] = "wrn",
-        config: tuple[ConvBlockArgs | BottleneckArgs] | None = None,
+        config: tuple[StemArgs | BasicBlockArgs | BottleneckArgs] | None = None,
     ):
         """Wide ResNet in paper [1605.07146v4]
 
@@ -30,7 +31,7 @@ class WideResNet(ResNet):
             widening_factor (int, optional): width muliplier k in paper [1605.07146v4]. Defaults to 1.
             dropout_prob (float, optional): dropout probability of convolution block. Defaults to 0.
             key (Literal["wrn", 50, 101, 152], optional): key of configs. Defaults to "wrn".
-            config (tuple[ConvBlockArgs | BottleneckArgs], optional): stage conifg, format is (input_dim, output_dim, number_block, layer_cls) or (input_dim, hidden_dim, expansion, number_block, layer_cls). Defaults to None.
+            config (tuple[StemArgs | BasicBlockArgs | BottleneckArgs], optional): stage conifg. Defaults to None.
         """
         self.dropout_prob = dropout_prob
         self.deepening_factor = deepening_factor
@@ -45,103 +46,96 @@ class WideResNet(ResNet):
 
     @property
     def feature_dim(self):
-        last_cfg: ConvBlockArgs | BottleneckArgs = self.config[-1]
-        return int(last_cfg.output_dim * self.widening_factor)
+        return int(self.config[-1].output_dim * self.widening_factor)
 
     @property
-    def config(self) -> tuple[tuple[int]]:
+    def config(self) -> tuple[BasicBlockArgs | BottleneckArgs | StemArgs]:
         """parameter of layers
 
         Returns:
-            tuple[tuple[int]]: parameters of layers
+            tuple[BasicBlockArgs | BottleneckArgs | StemArgs]: parameters of layers
         """
         return (
             self._config
             or {
                 "wrn": (
-                    ConvBlockArgs(16, 16, 1, DropoutConvBlock),
-                    ConvBlockArgs(16, 32, 1, DropoutConvBlock),
-                    ConvBlockArgs(32, 64, 1, DropoutConvBlock),
+                    StemArgs(16),
+                    BasicBlockArgs(16, 1, DropoutBasicBlock),
+                    BasicBlockArgs(32, 1, DropoutBasicBlock),
+                    BasicBlockArgs(64, 1, DropoutBasicBlock),
                 ),
                 50: (
-                    BottleneckArgs(64, 64, 4, 3, BottleNeck),
-                    BottleneckArgs(256, 128, 4, 4, BottleNeck),
-                    BottleneckArgs(512, 256, 4, 6, BottleNeck),
-                    BottleneckArgs(1024, 512, 4, 3, BottleNeck),
+                    StemArgs(64),
+                    BottleneckArgs(64, 4, 3, BottleNeck),
+                    BottleneckArgs(128, 4, 4, BottleNeck),
+                    BottleneckArgs(256, 4, 6, BottleNeck),
+                    BottleneckArgs(512, 4, 3, BottleNeck),
                 ),
                 101: (
-                    BottleneckArgs(64, 64, 4, 3, BottleNeck),
-                    BottleneckArgs(256, 128, 4, 4, BottleNeck),
-                    BottleneckArgs(512, 256, 4, 23, BottleNeck),  # more block
-                    BottleneckArgs(1024, 512, 4, 3, BottleNeck),
+                    StemArgs(64),
+                    BottleneckArgs(64, 4, 3, BottleNeck),
+                    BottleneckArgs(128, 4, 4, BottleNeck),
+                    BottleneckArgs(256, 4, 23, BottleNeck),  # more block
+                    BottleneckArgs(512, 4, 3, BottleNeck),
                 ),
                 152: (
-                    BottleneckArgs(64, 64, 4, 3, BottleNeck),
-                    BottleneckArgs(256, 128, 4, 8, BottleNeck),  # more block
-                    BottleneckArgs(512, 256, 4, 36, BottleNeck),  # more block
-                    BottleneckArgs(1024, 512, 4, 3, BottleNeck),
+                    StemArgs(64),
+                    BottleneckArgs(64, 4, 3, BottleNeck),
+                    BottleneckArgs(128, 4, 8, BottleNeck),  # more block
+                    BottleneckArgs(256, 4, 36, BottleNeck),  # more block
+                    BottleneckArgs(512, 4, 3, BottleNeck),
                 ),
             }[self.key]
         )
 
     def build_foot(self, input_channel: int):
-        stem_cfg: ConvBlockArgs | BottleneckArgs = self.config[0]
         self.foot = nn.Sequential(
-            DropoutConvBlock(
+            DropoutBasicBlock(
                 input_channel,
-                stem_cfg.output_dim,
+                self.config[0].output_dim,
                 pre_activation=self.pre_activation,
             ),
         )
 
     def build_blocks(self):
+        in_c = self.config[0].output_dim
+
         self.blocks = nn.Sequential()
-
-        for stage_idx, stage_cfg in enumerate(self.config):
-            is_conv_block = isinstance(stage_cfg, ConvBlockArgs)
-            if is_conv_block:
-                in_c, out_c, num_block, layer_cls = stage_cfg
-            else:
-                in_c, hidden_dim, expansion_factor, num_block, layer_cls = stage_cfg
-                out_c = hidden_dim * expansion_factor
-
+        for stage_idx, stage_args in enumerate(self.config[1:]):
             stage = nn.Sequential()
-            if stage_idx != 0:
-                in_c *= self.widening_factor
-            out_c *= self.widening_factor
 
-            for block_idx in range(num_block * self.deepening_factor):
-                stride = 1
-                if block_idx == 0:
-                    stride = 2 if stage_idx > 0 else 1
-                else:
-                    in_c = out_c
+            is_basic_block_stage = isinstance(stage_args, BasicBlockArgs)
 
-                if is_conv_block:
-                    layer = layer_cls(
+            for block_idx in range(stage_args.num_block * self.deepening_factor):
+                stride = 2 if block_idx == 0 and stage_idx > 0 else 1
+
+                if is_basic_block_stage:
+                    layer = stage_args.layer_cls(
                         in_c,
-                        out_c,
+                        int(stage_args.output_dim * self.widening_factor),
                         stride=stride,
                         pre_activation=self.pre_activation,
                         dropout_prob=self.dropout_prob,
                     )
                 else:
-                    layer = layer_cls(
+                    layer = stage_args.layer_cls(
                         in_c,
-                        hidden_dim,
+                        int(stage_args.hidden_dim * self.widening_factor),
                         stride=stride,
-                        expansion_factor=expansion_factor,
+                        expansion_factor=stage_args.expansion_factor,
                         pre_activation=self.pre_activation,
                     )
 
                 stage.append(
                     ResBlock(
                         in_c,
-                        out_c,
+                        int(stage_args.output_dim * self.widening_factor),
                         block=layer,
                         stride=stride,
                         activation=None if self.pre_activation else nn.ReLU(True),
                     )
                 )
+
+                in_c = int(stage_args.output_dim * self.widening_factor)
 
             self.blocks.append(stage)

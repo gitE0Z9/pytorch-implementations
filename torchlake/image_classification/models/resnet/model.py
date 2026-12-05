@@ -1,5 +1,4 @@
-from collections import namedtuple
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from torch import nn
 from torchvision.ops import Conv2dNormActivation
@@ -7,17 +6,28 @@ from torchvision.ops import Conv2dNormActivation
 from torchlake.common.models import ResBlock
 from torchlake.common.models.model_base import ModelBase
 
-from .network import BottleNeck, BottleNeckB, ConvBlock, ResBlockD
+from .network import BasicBlock, BottleNeck, BottleNeckB, ResBlockD
 
-ConvBlockArgs = namedtuple(
-    "ConvBlockArgs",
-    ("input_dim, output_dim, number_block, layer_cls"),
-)
 
-BottleneckArgs = namedtuple(
-    "BottleneckArgs",
-    ("input_dim, hidden_dim, expansion, number_block, layer_cls"),
-)
+class StemArgs(NamedTuple):
+    output_dim: int
+
+
+class BasicBlockArgs(NamedTuple):
+    output_dim: int
+    num_block: int
+    layer_cls: nn.Module
+
+
+class BottleneckArgs(NamedTuple):
+    hidden_dim: int
+    expansion_factor: int
+    num_block: int
+    layer_cls: nn.Module
+
+    @property
+    def output_dim(self) -> int:
+        return self.hidden_dim * self.expansion_factor
 
 
 class ResNet(ModelBase):
@@ -27,7 +37,7 @@ class ResNet(ModelBase):
         output_size: int = 1,
         pre_activation: bool = False,
         key: Literal[18, 34, 50, 101, 152] = 50,
-        config: tuple[ConvBlockArgs | BottleneckArgs] | None = None,
+        config: tuple[BasicBlockArgs | BottleneckArgs] | None = None,
     ):
         """ResNet
 
@@ -36,7 +46,7 @@ class ResNet(ModelBase):
             output_size (int, optional): output channel size. Defaults to 1.
             pre_activation (bool, Defaults False): put activation before convolution layer in paper[1603.05027v3]
             key (Literal[18, 34, 50, 101, 152], optional): key of configs. Defaults to 50.
-            config (tuple[ConvBlockArgs | BottleneckArgs], optional): stage conifg, format is (input_dim, output_dim, number_block, layer_cls) or (input_dim, hidden_dim, expansion, number_block, layer_cls). Defaults to None.
+            config (tuple[BasicBlockArgs | BottleneckArgs], optional): stage conifg. Defaults to None.
         """
         self.pre_activation = pre_activation
         self.key = key
@@ -45,109 +55,100 @@ class ResNet(ModelBase):
 
     @property
     def feature_dim(self):
-        if len(self.config[0]) == 4:
-            return self.config[-1][1]
-        else:
-            return self.config[-1][1] * self.config[-1][2]
+        return self.config[-1].output_dim
 
     @property
-    def config(self) -> tuple[ConvBlockArgs | BottleneckArgs]:
+    def config(self) -> tuple[BasicBlockArgs | BottleneckArgs]:
         """parameter of layers
 
         Returns:
-            tuple[ConvBlockArgs | BottleneckArgs]: parameters of layers
+            tuple[BasicBlockArgs | BottleneckArgs]: parameters of layers
         """
         return (
             self._config
             or {
                 18: (
-                    ConvBlockArgs(64, 64, 2, ConvBlock),  # less block
-                    ConvBlockArgs(64, 128, 2, ConvBlock),  # less block
-                    ConvBlockArgs(128, 256, 2, ConvBlock),  # less block
-                    ConvBlockArgs(256, 512, 2, ConvBlock),  # less block
+                    StemArgs(64),
+                    BasicBlockArgs(64, 2, BasicBlock),  # less block
+                    BasicBlockArgs(128, 2, BasicBlock),  # less block
+                    BasicBlockArgs(256, 2, BasicBlock),  # less block
+                    BasicBlockArgs(512, 2, BasicBlock),  # less block
                 ),
                 34: (
-                    ConvBlockArgs(64, 64, 3, ConvBlock),  # narrower
-                    ConvBlockArgs(64, 128, 4, ConvBlock),  # narrower
-                    ConvBlockArgs(128, 256, 6, ConvBlock),  # narrower
-                    ConvBlockArgs(256, 512, 3, ConvBlock),  # narrower
+                    StemArgs(64),
+                    BasicBlockArgs(64, 3, BasicBlock),  # narrower
+                    BasicBlockArgs(128, 4, BasicBlock),  # narrower
+                    BasicBlockArgs(256, 6, BasicBlock),  # narrower
+                    BasicBlockArgs(512, 3, BasicBlock),  # narrower
                 ),
-                #
                 50: (
-                    BottleneckArgs(64, 64, 4, 3, BottleNeck),
-                    BottleneckArgs(256, 128, 4, 4, BottleNeck),
-                    BottleneckArgs(512, 256, 4, 6, BottleNeck),
-                    BottleneckArgs(1024, 512, 4, 3, BottleNeck),
+                    StemArgs(64),
+                    BottleneckArgs(64, 4, 3, BottleNeck),
+                    BottleneckArgs(128, 4, 4, BottleNeck),
+                    BottleneckArgs(256, 4, 6, BottleNeck),
+                    BottleneckArgs(512, 4, 3, BottleNeck),
                 ),
                 101: (
-                    BottleneckArgs(64, 64, 4, 3, BottleNeck),
-                    BottleneckArgs(256, 128, 4, 4, BottleNeck),
-                    BottleneckArgs(512, 256, 4, 23, BottleNeck),  # more block
-                    BottleneckArgs(1024, 512, 4, 3, BottleNeck),
+                    StemArgs(64),
+                    BottleneckArgs(64, 4, 3, BottleNeck),
+                    BottleneckArgs(128, 4, 4, BottleNeck),
+                    BottleneckArgs(256, 4, 23, BottleNeck),  # more block
+                    BottleneckArgs(512, 4, 3, BottleNeck),
                 ),
                 152: (
-                    BottleneckArgs(64, 64, 4, 3, BottleNeck),
-                    BottleneckArgs(256, 128, 4, 8, BottleNeck),  # more block
-                    BottleneckArgs(512, 256, 4, 36, BottleNeck),  # more block
-                    BottleneckArgs(1024, 512, 4, 3, BottleNeck),
+                    StemArgs(64),
+                    BottleneckArgs(64, 4, 3, BottleNeck),
+                    BottleneckArgs(128, 4, 8, BottleNeck),  # more block
+                    BottleneckArgs(256, 4, 36, BottleNeck),  # more block
+                    BottleneckArgs(512, 4, 3, BottleNeck),
                 ),
             }[self.key]
         )
 
     def build_foot(self, input_channel: int):
         self.foot = nn.Sequential(
-            Conv2dNormActivation(
-                input_channel,
-                self.config[0].input_dim,
-                7,
-                stride=2,
-            ),
+            Conv2dNormActivation(input_channel, self.config[0].output_dim, 7, stride=2),
             nn.MaxPool2d(3, stride=2, padding=1),
         )
 
     def build_blocks(self):
+        in_c = self.config[0].output_dim
+
         self.blocks = nn.Sequential()
-
-        for stage_idx, stage_cfg in enumerate(self.config):
-            is_conv_block = isinstance(stage_cfg, ConvBlockArgs)
-            if is_conv_block:
-                in_c, out_c, num_block, layer_cls = stage_cfg
-            else:
-                in_c, hidden_dim, expansion_factor, num_block, layer_cls = stage_cfg
-                out_c = hidden_dim * expansion_factor
-
+        for stage_idx, stage_args in enumerate(self.config[1:]):
             stage = nn.Sequential()
-            for block_idx in range(num_block):
-                stride = 1
-                if block_idx == 0:
-                    stride = 2 if stage_idx > 0 else 1
-                else:
-                    in_c = out_c
 
-                if is_conv_block:
-                    layer = layer_cls(
+            is_basic_block_stage = isinstance(stage_args, BasicBlockArgs)
+
+            for block_idx in range(stage_args.num_block):
+                stride = 2 if block_idx == 0 and stage_idx > 0 else 1
+
+                if is_basic_block_stage:
+                    layer = stage_args.layer_cls(
                         in_c,
-                        out_c,
+                        stage_args.output_dim,
                         stride=stride,
                         pre_activation=self.pre_activation,
                     )
                 else:
-                    layer = layer_cls(
+                    layer = stage_args.layer_cls(
                         in_c,
-                        hidden_dim,
+                        stage_args.hidden_dim,
                         stride=stride,
-                        expansion_factor=expansion_factor,
+                        expansion_factor=stage_args.expansion_factor,
                         pre_activation=self.pre_activation,
                     )
                 stage.append(
                     ResBlock(
                         in_c,
-                        out_c,
+                        stage_args.output_dim,
                         stride=stride,
                         block=layer,
                         activation=None if self.pre_activation else nn.ReLU(True),
                     )
                 )
+
+                in_c = stage_args.output_dim
 
             self.blocks.append(stage)
 
@@ -163,107 +164,106 @@ class ResNet(ModelBase):
 
 class ResNetB(ResNet):
     @property
-    def config(self) -> tuple[BottleneckArgs]:
+    def config(self) -> tuple[StemArgs | BottleneckArgs]:
         """parameter of layers
 
         Returns:
-            tuple[BottleneckArgs]: parameters of layers
+            tuple[StemArgs | BottleneckArgs]: parameters of layers
         """
         return {
             50: (
-                BottleneckArgs(64, 64, 4, 3, BottleNeckB),
-                BottleneckArgs(256, 128, 4, 4, BottleNeckB),
-                BottleneckArgs(512, 256, 4, 6, BottleNeckB),
-                BottleneckArgs(1024, 512, 4, 3, BottleNeckB),
+                StemArgs(64),
+                BottleneckArgs(64, 4, 3, BottleNeckB),
+                BottleneckArgs(128, 4, 4, BottleNeckB),
+                BottleneckArgs(256, 4, 6, BottleNeckB),
+                BottleneckArgs(512, 4, 3, BottleNeckB),
             ),
             101: (
-                BottleneckArgs(64, 64, 4, 3, BottleNeckB),
-                BottleneckArgs(256, 128, 4, 4, BottleNeckB),
-                BottleneckArgs(512, 256, 4, 23, BottleNeckB),  # more block
-                BottleneckArgs(1024, 512, 4, 3, BottleNeckB),
+                StemArgs(64),
+                BottleneckArgs(64, 4, 3, BottleNeckB),
+                BottleneckArgs(128, 4, 4, BottleNeckB),
+                BottleneckArgs(256, 4, 23, BottleNeckB),  # more block
+                BottleneckArgs(512, 4, 3, BottleNeckB),
             ),
             152: (
-                BottleneckArgs(64, 64, 4, 3, BottleNeckB),
-                BottleneckArgs(256, 128, 4, 8, BottleNeckB),  # more block
-                BottleneckArgs(512, 256, 4, 36, BottleNeckB),  # more block
-                BottleneckArgs(1024, 512, 4, 3, BottleNeckB),
+                StemArgs(64),
+                BottleneckArgs(64, 4, 3, BottleNeckB),
+                BottleneckArgs(128, 4, 8, BottleNeckB),  # more block
+                BottleneckArgs(256, 4, 36, BottleNeckB),  # more block
+                BottleneckArgs(512, 4, 3, BottleNeckB),
             ),
         }[self.key]
 
 
 class ResNetC(ResNet):
     def build_foot(self, input_channel: int):
-        first_hidden_dim = self.config[0].input_dim
+        h = self.config[0].output_dim
+        # turn 7x7 to three 3x3 stacked
         self.foot = nn.Sequential(
-            Conv2dNormActivation(input_channel, first_hidden_dim, 3, stride=2),
-            Conv2dNormActivation(first_hidden_dim, first_hidden_dim, 3),
-            Conv2dNormActivation(first_hidden_dim, first_hidden_dim, 3),
+            Conv2dNormActivation(input_channel, h, 3, stride=2),
+            Conv2dNormActivation(h, h, 3),
+            Conv2dNormActivation(h, h, 3),
             nn.MaxPool2d(3, stride=2, padding=1),
         )
 
 
 class ResNetD(ResNet):
     @property
-    def config(self) -> tuple[BottleneckArgs]:
+    def config(self) -> tuple[BottleneckArgs | StemArgs]:
         """parameter of layers
 
         Returns:
-            tuple[BottleneckArgs]: parameters of layers
+            tuple[BottleneckArgs | StemArgs]: parameters of layers
         """
         return {
             50: (
-                BottleneckArgs(64, 64, 4, 3, BottleNeckB),
-                BottleneckArgs(256, 128, 4, 4, BottleNeckB),
-                BottleneckArgs(512, 256, 4, 6, BottleNeckB),
-                BottleneckArgs(1024, 512, 4, 3, BottleNeckB),
+                StemArgs(64),
+                BottleneckArgs(64, 4, 3, BottleNeckB),
+                BottleneckArgs(128, 4, 4, BottleNeckB),
+                BottleneckArgs(256, 4, 6, BottleNeckB),
+                BottleneckArgs(512, 4, 3, BottleNeckB),
             ),
             101: (
-                BottleneckArgs(64, 64, 4, 3, BottleNeckB),
-                BottleneckArgs(256, 128, 4, 4, BottleNeckB),
-                BottleneckArgs(512, 256, 4, 23, BottleNeckB),  # more block
-                BottleneckArgs(1024, 512, 4, 3, BottleNeckB),
+                StemArgs(64),
+                BottleneckArgs(64, 4, 3, BottleNeckB),
+                BottleneckArgs(128, 4, 4, BottleNeckB),
+                BottleneckArgs(256, 4, 23, BottleNeckB),  # more block
+                BottleneckArgs(512, 4, 3, BottleNeckB),
             ),
             152: (
-                BottleneckArgs(64, 64, 4, 3, BottleNeckB),
-                BottleneckArgs(256, 128, 4, 8, BottleNeckB),  # more block
-                BottleneckArgs(512, 256, 4, 36, BottleNeckB),  # more block
-                BottleneckArgs(1024, 512, 4, 3, BottleNeckB),
+                StemArgs(64),
+                BottleneckArgs(64, 4, 3, BottleNeckB),
+                BottleneckArgs(128, 4, 8, BottleNeckB),  # more block
+                BottleneckArgs(256, 4, 36, BottleNeckB),  # more block
+                BottleneckArgs(512, 4, 3, BottleNeckB),
             ),
         }[self.key]
 
     def build_blocks(self):
+        in_c = self.config[0].output_dim
+
         self.blocks = nn.Sequential()
+        for stage_idx, stage_args in enumerate(self.config[1:]):
+            stage = nn.Sequential()
+            for block_idx in range(stage_args.num_block):
+                stride = 2 if block_idx == 0 and stage_idx > 0 else 1
 
-        for stage_idx, (
-            in_c,
-            hidden_dim,
-            expansion_factor,
-            num_block,
-            layer_cls,
-        ) in enumerate(self.config):
-            block = nn.Sequential()
-            for block_idx in range(num_block):
-                out_c = hidden_dim * expansion_factor
-                stride = 1
-                if block_idx == 0:
-                    stride = 2 if stage_idx > 0 else 1
-                else:
-                    in_c = out_c
-
-                block.append(
+                stage.append(
                     ResBlockD(
                         in_c,
-                        out_c,
+                        stage_args.output_dim,
                         stride=stride,
-                        block=layer_cls(
+                        block=stage_args.layer_cls(
                             in_c,
-                            hidden_dim,
+                            stage_args.hidden_dim,
                             stride=stride,
-                            expansion_factor=expansion_factor,
+                            expansion_factor=stage_args.expansion_factor,
                             pre_activation=self.pre_activation,
                         ),
                         activation=None if self.pre_activation else nn.ReLU(True),
                     )
                 )
 
-            self.blocks.append(block)
+                in_c = stage_args.output_dim
+
+            self.blocks.append(stage)

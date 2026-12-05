@@ -1,47 +1,52 @@
-from ..resnet.model import BottleneckArgs, ConvBlockArgs, ResNet
-from .network import BottleNeck, ConvBlock
+from ..resnet.model import BasicBlockArgs, BottleneckArgs, ResNet, StemArgs
+from .network import BasicBlock, BottleNeck
 
 
 class ResNeXt(ResNet):
     @property
-    def config(self) -> tuple[ConvBlockArgs | BottleneckArgs]:
+    def config(self) -> tuple[BasicBlockArgs | BottleneckArgs | StemArgs]:
         """parameter of layers
 
         Returns:
-            tuple[ConvBlockArgs | BottleneckArgs]: parameters of layers
+            tuple[BasicBlockArgs | BottleneckArgs | StemArgs]: parameters of layers
         """
         return (
             self._config
             or {
                 18: (
-                    ConvBlockArgs(64, 64, 2, ConvBlock),  # less block
-                    ConvBlockArgs(64, 128, 2, ConvBlock),  # less block
-                    ConvBlockArgs(128, 256, 2, ConvBlock),  # less block
-                    ConvBlockArgs(256, 512, 2, ConvBlock),  # less block
+                    StemArgs(64),
+                    BasicBlockArgs(64, 2, BasicBlock),  # less block
+                    BasicBlockArgs(128, 2, BasicBlock),  # less block
+                    BasicBlockArgs(256, 2, BasicBlock),  # less block
+                    BasicBlockArgs(512, 2, BasicBlock),  # less block
                 ),
                 34: (
-                    ConvBlockArgs(64, 64, 3, ConvBlock),  # narrower
-                    ConvBlockArgs(64, 128, 4, ConvBlock),  # narrower
-                    ConvBlockArgs(128, 256, 6, ConvBlock),  # narrower
-                    ConvBlockArgs(256, 512, 3, ConvBlock),  # narrower
+                    StemArgs(64),
+                    BasicBlockArgs(64, 3, BasicBlock),  # narrower
+                    BasicBlockArgs(128, 4, BasicBlock),  # narrower
+                    BasicBlockArgs(256, 6, BasicBlock),  # narrower
+                    BasicBlockArgs(512, 3, BasicBlock),  # narrower
                 ),
                 50: (
-                    BottleneckArgs(64, 128, 2, 3, BottleNeck),
-                    BottleneckArgs(256, 256, 2, 4, BottleNeck),
-                    BottleneckArgs(512, 512, 2, 6, BottleNeck),
-                    BottleneckArgs(1024, 1024, 2, 3, BottleNeck),
+                    StemArgs(64),
+                    BottleneckArgs(128, 2, 3, BottleNeck),
+                    BottleneckArgs(256, 2, 4, BottleNeck),
+                    BottleneckArgs(512, 2, 6, BottleNeck),
+                    BottleneckArgs(1024, 2, 3, BottleNeck),
                 ),
                 101: (
-                    BottleneckArgs(64, 128, 2, 3, BottleNeck),
-                    BottleneckArgs(256, 256, 2, 4, BottleNeck),
-                    BottleneckArgs(512, 512, 2, 23, BottleNeck),  # more block
-                    BottleneckArgs(1024, 1024, 2, 3, BottleNeck),
+                    StemArgs(64),
+                    BottleneckArgs(128, 2, 3, BottleNeck),
+                    BottleneckArgs(256, 2, 4, BottleNeck),
+                    BottleneckArgs(512, 2, 23, BottleNeck),  # more block
+                    BottleneckArgs(1024, 2, 3, BottleNeck),
                 ),
                 152: (
-                    BottleneckArgs(64, 128, 2, 3, BottleNeck),
-                    BottleneckArgs(256, 256, 2, 8, BottleNeck),  # more block
-                    BottleneckArgs(512, 512, 2, 36, BottleNeck),  # more block
-                    BottleneckArgs(1024, 1024, 2, 3, BottleNeck),
+                    StemArgs(64),
+                    BottleneckArgs(128, 2, 3, BottleNeck),
+                    BottleneckArgs(256, 2, 8, BottleNeck),  # more block
+                    BottleneckArgs(512, 2, 36, BottleNeck),  # more block
+                    BottleneckArgs(1024, 2, 3, BottleNeck),
                 ),
             }[self.key]
         )

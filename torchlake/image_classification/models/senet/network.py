@@ -1,12 +1,12 @@
 from torchlake.common.mixins.network import SEMixin
 from torchlake.common.models import SqueezeExcitation
 
-from ..resnet.network import BottleNeck, ConvBlock
+from ..resnet.network import BasicBlock, BottleNeck
+from ..resnext.network import BasicBlock as XBasicBlock
 from ..resnext.network import BottleNeck as XBottleNeck
-from ..resnext.network import ConvBlock as XConvBlock
 
 
-class SEConvBlock(SEMixin, ConvBlock):
+class SEBasicBlock(SEMixin, BasicBlock):
     def __init__(
         self,
         input_channel: int,
@@ -15,7 +15,7 @@ class SEConvBlock(SEMixin, ConvBlock):
         pre_activation: bool = False,
         reduction_ratio: int = 16,
     ):
-        """convolution block in se-resnet
+        """basic block in se-resnet
         kernel: 3x3 -> 3x3 -> se
         channel: input_channel -> output_channel -> output_channel
 
@@ -67,7 +67,7 @@ class SEBottleNeck(SEMixin, BottleNeck):
         self.se = SqueezeExcitation(hidden_dim * expansion_factor, reduction_ratio)
 
 
-class SEXConvBlock(SEMixin, XConvBlock):
+class SEXBasicBlock(SEMixin, XBasicBlock):
     def __init__(
         self,
         input_channel: int,
@@ -78,7 +78,7 @@ class SEXConvBlock(SEMixin, XConvBlock):
         pre_activation: bool = False,
         reduction_ratio: int = 16,
     ):
-        """convolution block in se-resnext
+        """basic block in se-resnext
         kernel: 3x3 -> 3x3 -> se
         channel: input_channel -> expansion_factor * output_channel -> output_channel
 

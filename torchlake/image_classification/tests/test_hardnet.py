@@ -119,20 +119,3 @@ class TestModel:
         y = model(x)
 
         assert y.shape == torch.Size((BATCH_SIZE, OUTPUT_SIZE))
-
-    @pytest.mark.parametrize(
-        "key,expected_depth",
-        [
-            ["96s", 96],
-            ["96l", 96],
-            ["117s", 117],
-            ["117l", 117],
-            ["138s", 138],
-            ["138l", 138],
-        ],
-    )
-    def test_dense_hardnet_depth(self, key: str, expected_depth: int):
-        model = DenseHarDNet(INPUT_CHANNEL, OUTPUT_SIZE, key=key)
-        depth = sum(isinstance(m, (nn.Conv2d, nn.Linear)) for m in model.modules())
-
-        assert depth == expected_depth

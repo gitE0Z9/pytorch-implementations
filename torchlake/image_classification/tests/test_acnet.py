@@ -6,7 +6,7 @@ from torch import nn
 from torch.testing import assert_close
 
 from ..models.acnet.model import ACNet
-from ..models.acnet.network import ACB, ACConvBlock
+from ..models.acnet.network import ACB, ACBasicBlock
 
 BATCH_SIZE = 2
 INPUT_CHANNEL = 3
@@ -52,7 +52,7 @@ class TestNetwork:
             [16, 32, 2],
         ],
     )
-    def test_ac_conv_block_forward_shape(
+    def test_ac_basic_block_forward_shape(
         self,
         input_channel: int,
         output_channel: int,
@@ -60,7 +60,7 @@ class TestNetwork:
     ):
         output_map_size = ceil(FEATURE_MAP_SIZE / stride)
         x = torch.randn(BATCH_SIZE, input_channel, FEATURE_MAP_SIZE, FEATURE_MAP_SIZE)
-        model = ACConvBlock(input_channel, output_channel, stride)
+        model = ACBasicBlock(input_channel, output_channel, stride)
         y = model(x)
 
         assert y.shape == (BATCH_SIZE, output_channel, output_map_size, output_map_size)

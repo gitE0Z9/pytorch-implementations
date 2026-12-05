@@ -1,9 +1,9 @@
 from torch import nn
 
-from ..resnet.network import ConvBlock
+from ..resnet.network import BasicBlock
 
 
-class DropoutConvBlock(ConvBlock):
+class DropoutBasicBlock(BasicBlock):
     def __init__(
         self,
         input_channel: int,
@@ -12,7 +12,7 @@ class DropoutConvBlock(ConvBlock):
         pre_activation: bool = False,
         dropout_prob: float = 0.5,
     ):
-        """convolution block in resnet
+        """basic block in resnet
         kernel: 3x3 -> 3x3
         channel: input_channel -> output_channel -> output_channel
 

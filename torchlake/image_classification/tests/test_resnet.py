@@ -6,7 +6,7 @@ import torch
 from ..models.resnet.model import ResNet, ResNetB, ResNetC, ResNetD
 from ..models.resnet.network import (
     BottleNeck,
-    ConvBlock,
+    BasicBlock,
     BottleNeckB,
     ResBlockD,
 )
@@ -27,7 +27,7 @@ class TestNetwork:
         ],
     )
     @pytest.mark.parametrize("pre_activation", [False, True])
-    def test_convblock_forward_shape(
+    def test_basic_block_forward_shape(
         self,
         name: str,
         input_channel: int,
@@ -38,7 +38,7 @@ class TestNetwork:
         OUTPUT_SIZE = ceil(FEATURE_MAP_SIZE / stride)
         x = torch.randn(BATCH_SIZE, input_channel, FEATURE_MAP_SIZE, FEATURE_MAP_SIZE)
 
-        model = ConvBlock(input_channel, output_channel, stride, pre_activation)
+        model = BasicBlock(input_channel, output_channel, stride, pre_activation)
         y = model(x)
 
         assert y.shape == torch.Size(

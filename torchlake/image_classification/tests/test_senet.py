@@ -6,9 +6,9 @@ import torch
 from ..models.senet.model import SEResNet, SEResNeXt
 from ..models.senet.network import (
     SEBottleNeck,
-    SEConvBlock,
+    SEBasicBlock,
     SEXBottleNeck,
-    SEXConvBlock,
+    SEXBasicBlock,
 )
 
 BATCH_SIZE = 2
@@ -27,7 +27,7 @@ class TestNetwork:
         ],
     )
     @pytest.mark.parametrize("pre_activation", [False, True])
-    def test_se_convblock_forward_shape(
+    def test_se_basic_block_forward_shape(
         self,
         name: str,
         input_channel: int,
@@ -38,7 +38,7 @@ class TestNetwork:
         OUTPUT_SIZE = ceil(FEATURE_MAP_SIZE / stride)
 
         x = torch.randn(BATCH_SIZE, input_channel, FEATURE_MAP_SIZE, FEATURE_MAP_SIZE)
-        layer = SEConvBlock(
+        layer = SEBasicBlock(
             input_channel,
             output_channel,
             stride=stride,
@@ -91,7 +91,7 @@ class TestNetwork:
         ],
     )
     @pytest.mark.parametrize("pre_activation", [False, True])
-    def test_se_x_convblock_forward_shape(
+    def test_se_x_basic_block_forward_shape(
         self,
         name: str,
         input_channel: int,
@@ -102,7 +102,7 @@ class TestNetwork:
         OUTPUT_SIZE = ceil(FEATURE_MAP_SIZE / stride)
 
         x = torch.randn(BATCH_SIZE, input_channel, FEATURE_MAP_SIZE, FEATURE_MAP_SIZE)
-        layer = SEXConvBlock(
+        layer = SEXBasicBlock(
             input_channel,
             output_channel,
             stride=stride,

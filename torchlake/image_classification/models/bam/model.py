@@ -1,4 +1,4 @@
-from ..resnet.model import ConvBlockArgs, ResNet
+from ..resnet.model import ResNet
 from .network import BAM2d
 
 
@@ -10,10 +10,5 @@ class BAMResNet(ResNet):
         """
         super().build_blocks(**kwargs)
 
-        for stage, stage_cfg in zip(self.blocks[:-1], self.config):
-            if isinstance(stage_cfg, ConvBlockArgs):
-                output_channel = stage_cfg.output_dim
-            else:
-                output_channel = stage_cfg.hidden_dim * stage_cfg.expansion
-
-            stage.append(BAM2d(output_channel))
+        for stage, stage_cfg in zip(self.blocks[:-1], self.config[1:]):
+            stage.append(BAM2d(stage_cfg.output_dim))

@@ -4,7 +4,7 @@ from torch import nn
 from torchlake.common.models import ConvBNReLU
 
 
-class ConvBlock(nn.Module):
+class BasicBlock(nn.Module):
     def __init__(
         self,
         input_channel: int,
@@ -14,7 +14,7 @@ class ConvBlock(nn.Module):
         expansion_factor: int = 2,
         pre_activation: bool = False,
     ):
-        """convolution block in resnext
+        """basic block in resnext
         kernel: 3x3 -> 3x3
         channel: input_channel -> output_channel -> output_channel
 
