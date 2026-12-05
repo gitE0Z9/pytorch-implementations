@@ -2,7 +2,7 @@ import pytest
 import torch
 from torch.testing import assert_close
 
-from ...models.coord_conv.network import AddCoords, CoordConv2d
+from ...models.coord_conv.network import AddCoords2d, CoordConv2d
 
 BATCH_SIZE = 2
 INPUT_CHANNEL = 3
@@ -15,7 +15,7 @@ class TestAddCoords:
     @pytest.mark.parametrize("with_r,num_coord_channel", [[False, 2], [True, 3]])
     def test_forward_shape(self, with_r: bool, num_coord_channel: int):
         x = torch.randn(BATCH_SIZE, INPUT_CHANNEL, HEIGHT, WIDTH)
-        model = AddCoords(with_r)
+        model = AddCoords2d(with_r)
         y = model(x)
 
         assert y.shape == torch.Size(
@@ -24,7 +24,7 @@ class TestAddCoords:
 
     def test_coords_value(self):
         x = torch.randn(BATCH_SIZE, INPUT_CHANNEL, HEIGHT, WIDTH)
-        model = AddCoords(True)
+        model = AddCoords2d(True)
         y = model(x)
 
         i, j, r = y[0, INPUT_CHANNEL:]
