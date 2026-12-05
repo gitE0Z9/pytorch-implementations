@@ -12,14 +12,14 @@ from .model import Extraction
 class ExtractionFeatureExtractor(ExtractorBase):
     def __init__(
         self,
-        layer_type: Literal["block"],
+        layer_type: Literal["stage"] = "stage",
         weight_path: Path | str | None = None,
         trainable: bool = True,
     ):
         """extraction feature extractor
 
         Args:
-            layer_type (Literal["block"]): extract which type of layer
+            layer_type (Literal["stage"]): extract which type of layer
             weight_path (Path|str|None, optional): path to pytorch weight file. Defaults to None.
             trainable (bool, optional): backbone is trainable or not. Defaults to True.
         """
@@ -52,7 +52,7 @@ class ExtractionFeatureExtractor(ExtractorBase):
         img: torch.Tensor,
         target_layer_names: Literal["0_1", "1_1", "2_1", "3_1"],
     ) -> list[torch.Tensor]:
-        if self.layer_type != "block":
+        if self.layer_type not in ("stage",):
             raise NotImplementedError
 
         features = []

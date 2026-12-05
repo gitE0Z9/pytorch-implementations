@@ -30,7 +30,7 @@ class ResNetFeatureExtractor(ExtractorBase):
 
         Args:
             network_name (Literal["resnet18", "resnet34", "resnet50", "resnet101", "resnet152"]): torchvision resnet model
-            layer_type (Literal["block"]): extract which type of layer
+            layer_type (Literal["block", "stage"]): extract which type of layer
             trainable (bool, optional): backbone is trainable or not. Defaults to True.
         """
         super().__init__(network_name, layer_type, trainable)
