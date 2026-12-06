@@ -57,6 +57,8 @@ class ECABottleNeck(SEMixin, BottleNeckB):
         expansion_factor: int = 4,
         pre_activation: bool = False,
         kernel: int | None = None,
+        gamma: int = 2,
+        b: int = 1,
     ):
         """bottleneck block in eca-net [1910.03151], resnet-b bottleneck followed by eca, the same position as se
         kernel: 1x1 -> 3x3 -> 1x1 -> eca
@@ -69,6 +71,8 @@ class ECABottleNeck(SEMixin, BottleNeckB):
             expansion_factor (int, optional): output channel size = expansion factor x hidden dimension. Defaults to 4.
             pre_activation (bool, optional): put activation before convolution layer in paper[1603.05027v3]. Defaults to False.
             kernel (int | None, optional): kernel size of eca, adaptive if None. Defaults to None.
+            gamma (int, optional): gamma of the mapping from channel size to kernel size. Defaults to 2.
+            b (int, optional): b of the mapping from channel size to kernel size. Defaults to 1.
         """
         super().__init__(
             input_channel,
@@ -77,7 +81,12 @@ class ECABottleNeck(SEMixin, BottleNeckB):
             expansion_factor,
             pre_activation,
         )
-        self.se = EfficientChannelAttention2d(hidden_dim * expansion_factor, kernel)
+        self.se = EfficientChannelAttention2d(
+            hidden_dim * expansion_factor,
+            kernel,
+            gamma=gamma,
+            b=b,
+        )
 
 
 class ECAInvertedResidualBlock(InvertedResidualBlock):
@@ -89,6 +98,8 @@ class ECAInvertedResidualBlock(InvertedResidualBlock):
         stride: int = 1,
         expansion_ratio: int = 1,
         eca_kernel: int | None = None,
+        gamma: int = 2,
+        b: int = 1,
     ):
         """inverted residual block in eca-net [1910.03151], eca after the linear pointwise conv, before the residual connection
 
@@ -99,6 +110,8 @@ class ECAInvertedResidualBlock(InvertedResidualBlock):
             stride (int, optional): stride of depthwise separable convolution layer. Defaults to 1.
             expansion_ratio (int, optional): expansion ratio. Defaults to 1.
             eca_kernel (int | None, optional): kernel size of eca, adaptive if None. Defaults to None.
+            gamma (int, optional): gamma of the mapping from channel size to kernel size. Defaults to 2.
+            b (int, optional): b of the mapping from channel size to kernel size. Defaults to 1.
         """
         super().__init__(
             input_channel,
@@ -111,5 +124,10 @@ class ECAInvertedResidualBlock(InvertedResidualBlock):
             self.layer.block if isinstance(self.layer, ResBlock) else self.layer
         )
         bottleneck.layers.append(
-            EfficientChannelAttention2d(output_channel, eca_kernel)
+            EfficientChannelAttention2d(
+                output_channel,
+                eca_kernel,
+                gamma=gamma,
+                b=b,
+            )
         )
