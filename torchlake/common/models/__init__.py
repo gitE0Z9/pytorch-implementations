@@ -1,25 +1,21 @@
 from .channel_shuffle import ChannelShuffle
 from .conv import ConvBNReLU, ConvINReLU
 from .ds_conv import DepthwiseSeparableConv2d
+from .efficientnet_feature_extractor import EfficientNetFeatureExtractor
+from .efficientnetv2_feature_extractor import EfficientNetV2FeatureExtractor
 from .flatten import FlattenFeature
 from .highway import HighwayLayer
 from .imagenet_normalization import ImageNetNormalization
-
-
 from .l2_norm import L2Norm
 from .mobilenet_feature_extractor import MobileNetFeatureExtractor
 from .multikernel_conv import MultiKernelConvModule
-from .position_encoding import PositionEncoding1d
 from .residual import ResBlock
 from .resnet_feature_extractor import ResNetFeatureExtractor
 from .se import SqueezeExcitation
+from .stacked_patch import StackedPatch2d
 from .topk_pool import TopKMaxPool1d
 from .vgg_feature_extractor import VGGFeatureExtractor
-from .efficientnet_feature_extractor import EfficientNetFeatureExtractor
-from .efficientnetv2_feature_extractor import EfficientNetV2FeatureExtractor
 from .vit_feature_extractor import ViTFeatureExtractor
-from .channel_vector import ChannelVector
-from .stacked_patch import StackedPatch2d
 
 __all__ = [
     "SqueezeExcitation",
@@ -40,7 +36,5 @@ __all__ = [
     "ConvINReLU",
     "MultiKernelConvModule",
     "L2Norm",
-    "PositionEncoding1d",
-    "ChannelVector",
     "StackedPatch2d",
 ]
