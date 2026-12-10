@@ -27,13 +27,21 @@ class StackedHourglass(ModelBase):
     def build_foot(self, input_channel):
         self.foot = nn.Sequential(
             Conv2dNormActivation(input_channel, 64, 7, stride=2),
-            ResBlock(64, 128, block=BottleNeck(64, 64)),
+            ResBlock(
+                64,
+                128,
+                block=BottleNeck(64, 64, expansion_factor=2),
+            ),
             nn.MaxPool2d(2, 2),
-            ResBlock(128, 128, block=BottleNeck(128, 64)),
+            ResBlock(
+                128,
+                128,
+                block=BottleNeck(128, 64, expansion_factor=2),
+            ),
             ResBlock(
                 128,
                 self.hidden_dim,
-                block=BottleNeck(128, self.hidden_dim // 2),
+                block=BottleNeck(128, self.hidden_dim // 2, expansion_factor=2),
             ),
         )
 
@@ -46,7 +54,11 @@ class StackedHourglass(ModelBase):
                         ResBlock(
                             self.hidden_dim,
                             self.hidden_dim,
-                            block=BottleNeck(self.hidden_dim, self.hidden_dim // 2),
+                            block=BottleNeck(
+                                self.hidden_dim,
+                                self.hidden_dim // 2,
+                                expansion_factor=2,
+                            ),
                         )
                         for _ in range(self.num_resblock)
                     ],
