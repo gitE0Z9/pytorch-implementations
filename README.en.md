@@ -31,7 +31,8 @@ package name: `image_classification`
 | Dilated ResNet                             |                                                                                                                                       | ``dilated_resnet``     |
 | ResNeSt                                    | [medium](https://medium.com/@acrocanthosaurus627/pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-senet-sknet-resnest-273954c83197)        | ``resnest``            |
 | Res2Net                                    | [medium](https://medium.com/@acrocanthosaurus627/pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-res2net-4287e5507a24)                    | ``res2net``            |
-| SE-ResNet, SE-ResNeXt                      | [medium](https://medium.com/@acrocanthosaurus627/pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-senet-sknet-resnest-273954c83197)        | ``senet``              |
+| Squeeze and excitation (SENet)             | [medium](https://medium.com/@acrocanthosaurus627/pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-senet-sknet-resnest-273954c83197)        | ``senet``              |
+| Global context (GCNet)                     |                                                                                                                                       | `gcnet`(ACNet)         |
 | SKNet                                      | [medium](https://medium.com/@acrocanthosaurus627/pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-senet-sknet-resnest-273954c83197)        | ``sknet``              |
 | Residual attention network(AttentionNet56) | [medium](https://medium.com/@acrocanthosaurus627/pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-senet-and-its-variants-2-f8f77cef8e2b)   | ``residual_attention`` |
 | Attention augmented convolution network    |                                                                                                                                       | ``aacn``               |
@@ -51,7 +52,7 @@ package name: `image_classification`
 | Inception ResNet V1                        | [medium](https://acrocanthosaurus627.medium.com/inception-v1-v4-xception-pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-ae35f0d9273f)    | ``inceptionv4``        |
 | Inception ResNet V2                        | [medium](https://acrocanthosaurus627.medium.com/inception-v1-v4-xception-pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-ae35f0d9273f)    | ``inceptionv4``        |
 | Xception                                   | [medium](https://acrocanthosaurus627.medium.com/inception-v1-v4-xception-pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-ae35f0d9273f)    | ``xception``           |
-| Asymmetric convolution network             |                                                                                                                                       | ``acnet``              |
+| Asymmetric convolution network(ACNet)      |                                                                                                                                       | ``acnet``              |
 | EfficientNet v1                            | [medium](https://acrocanthosaurus627.medium.com/pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-efficientnet-v1-v2-bdd18eb59b3a)          | ``efficientnet``       |
 | EfficientNet v2                            | [medium](https://acrocanthosaurus627.medium.com/pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-efficientnet-v1-v2-bdd18eb59b3a)          | ``efficientnetv2``     |
 | RepVGG                                     | -                                                                                                                                     | ``repvgg``             |
@@ -67,6 +68,8 @@ package name: `image_classification`
 | DarkNet53                                  | -                                                                                                                                     | ``darknet53``          |
 | Vision transformer (ViT)                   | [medium](https://acrocanthosaurus627.medium.com/pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-vit-11ecba1796a3)                         | ``vit``                |
 | Distillated Vision transformer (DeiT)      | [medium](https://acrocanthosaurus627.medium.com/pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-deit-f93bb1d46d21)                        | ``deit``               |
+| MLP mixer                                  |                                                                                                                                       | `mlp_mixer`            |
+| Spatial transformer network(STN)           |                                                                                                                                       | `stn`                  |
 
 ### Object detection
 
@@ -188,7 +191,6 @@ package name: `sequence_data`
 | Model  | Article Link                                                                                                      | Package    |
 | ------ | ----------------------------------------------------------------------------------------------------------------- | ---------- |
 | LSTNet | [medium](https://medium.com/@acrocanthosaurus627/pytorch%E5%AF%A6%E4%BD%9C%E7%B3%BB%E5%88%97-lstnet-4cd561f114a3) | ``lstnet`` |
-
 
 ### Language model
 
