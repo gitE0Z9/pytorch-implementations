@@ -86,9 +86,7 @@ class PositionEncoding2d(nn.Module):
         super().__init__()
         h, w = (grid_size, grid_size) if isinstance(grid_size, int) else grid_size
         self.mode = mode
-        # 1, d, h, w
         self.encoding = nn.Parameter(torch.empty(1, embed_dim, h, w))
-        nn.init.trunc_normal_(self.encoding, std=0.02)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """generate position encoding
