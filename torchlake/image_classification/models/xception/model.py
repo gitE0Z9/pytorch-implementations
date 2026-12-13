@@ -1,9 +1,10 @@
 from itertools import pairwise
 
 from torch import nn
+from torchvision.ops import Conv2dNormActivation
+
 from torchlake.common.models import DepthwiseSeparableConv2d, ResBlock
 from torchlake.common.models.model_base import ModelBase
-from torchvision.ops import Conv2dNormActivation
 
 
 class Xception(ModelBase):
@@ -21,7 +22,7 @@ class Xception(ModelBase):
                     in_c,
                     out_c,
                     nn.Sequential(
-                        nn.Identity() if i == 0 else nn.ReLU(True),
+                        nn.Identity() if i == 0 else nn.ReLU(),
                         DepthwiseSeparableConv2d(in_c, out_c),
                         DepthwiseSeparableConv2d(
                             out_c,
@@ -44,7 +45,7 @@ class Xception(ModelBase):
                     728,
                     728,
                     nn.Sequential(
-                        nn.ReLU(True),
+                        nn.ReLU(),
                         DepthwiseSeparableConv2d(728, 728),
                         DepthwiseSeparableConv2d(728, 728),
                         DepthwiseSeparableConv2d(
@@ -65,7 +66,7 @@ class Xception(ModelBase):
                 728,
                 1024,
                 nn.Sequential(
-                    nn.ReLU(True),
+                    nn.ReLU(),
                     DepthwiseSeparableConv2d(728, 728),
                     DepthwiseSeparableConv2d(728, 1024),
                     nn.MaxPool2d(3, 2, padding=1),
