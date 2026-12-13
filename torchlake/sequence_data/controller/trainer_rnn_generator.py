@@ -23,7 +23,7 @@ class RNNGeneratorTrainer(CurriculumMixin, ClassificationTrainer):
         if "teacher_forcing_ratio" in kwargs:
             teacher_forcing_ratio = kwargs.pop("teacher_forcing_ratio")
         else:
-            teacher_forcing_ratio = self.teacher_forcing_raio
+            teacher_forcing_ratio = self.teacher_forcing_ratio
 
         output = model(
             x,

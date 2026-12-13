@@ -22,10 +22,10 @@ class CurriculumMixin:
         self.curriculum_strategy = strategy
 
     @property
-    def teacher_forcing_raio(self) -> float:
+    def teacher_forcing_ratio(self) -> float:
         strategy_mapping = {
-            "linear": self.inverse_sigmoid_strategy,
-            "exponential": self.inverse_sigmoid_strategy,
+            "linear": self.linear_strategy,
+            "exponential": self.exponential_strategy,
             "inverse_sigmoid": self.inverse_sigmoid_strategy,
         }
 
