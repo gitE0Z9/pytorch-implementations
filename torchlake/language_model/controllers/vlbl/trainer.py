@@ -5,8 +5,8 @@ from torch import nn
 
 from torchlake.common.controller.trainer import TrainerBase
 
-from ..models.vlbl.loss import NCE
-from ..models.vlbl.model import IVLBL, VLBL
+from ...models.vlbl.loss import NCE
+from ...models.vlbl.model import IVLBL, VLBL
 
 
 class VLBLTrainer(TrainerBase):

@@ -4,8 +4,8 @@ import torch
 
 from torchlake.common.controller.trainer import TrainerBase
 
-from ..models.glove.loss import GloVeLoss
-from ..models.glove.model import GloVe
+from ...models.glove.loss import GloVeLoss
+from ...models.glove.model import GloVe
 
 
 class GloVeTrainer(TrainerBase):

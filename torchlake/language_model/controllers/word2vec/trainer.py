@@ -4,7 +4,8 @@ import torch
 from torch import nn
 
 from torchlake.common.controller.trainer import ClassificationTrainer
-from ..constants.enum import LossType
+
+from ...constants.enum import LossType
 
 
 class SkipGramTrainer(ClassificationTrainer):
