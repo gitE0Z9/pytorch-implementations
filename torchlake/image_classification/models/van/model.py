@@ -94,6 +94,7 @@ class VAN(ModelBase):
         )
 
     def build_foot(self, input_channel: int, **kwargs):
+        # https://github.com/Visual-Attention-Network/VAN-Classification/blob/e19779b53a1b0828b51ecb4412d577541aee83a7/models/van.py#L125-L157
         self.foot = nn.Sequential(
             nn.Conv2d(input_channel, self.config[0].output_dim, 7, stride=4, padding=3),
             nn.BatchNorm2d(self.config[0].output_dim),
@@ -111,6 +112,7 @@ class VAN(ModelBase):
             stage = nn.Sequential()
             if stage_idx > 0:
                 stage = stage.extend(
+                    # https://github.com/Visual-Attention-Network/VAN-Classification/blob/e19779b53a1b0828b51ecb4412d577541aee83a7/models/van.py#L125-L157
                     (
                         nn.Conv2d(in_c, stage_args.output_dim, 3, stride=2, padding=1),
                         nn.BatchNorm2d(stage_args.output_dim),

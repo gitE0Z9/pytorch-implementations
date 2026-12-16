@@ -5,6 +5,7 @@ from torch import nn
 from torchvision.ops import StochasticDepth
 
 from torchlake.common.models.layer_scale.network import LayerScale
+from torchlake.common.models.residual import ResBlock
 
 
 class LargeKernelAttention(nn.Module):
@@ -67,11 +68,16 @@ class VANBlock(nn.Module):
         hidden_dim = int(input_channel * expansion_factor)
 
         self.norm1 = nn.BatchNorm2d(input_channel)
-        self.attention = nn.Sequential(
-            nn.Conv2d(input_channel, input_channel, 1),
-            nn.GELU(),
-            LargeKernelAttention(input_channel, kernel, dilation),
-            nn.Conv2d(input_channel, input_channel, 1),
+        self.attention = ResBlock(
+            input_channel,
+            input_channel,
+            nn.Sequential(
+                nn.Conv2d(input_channel, input_channel, 1),
+                nn.GELU(),
+                LargeKernelAttention(input_channel, kernel, dilation),
+                nn.Conv2d(input_channel, input_channel, 1),
+            ),
+            activation=None,
         )
         self.layer_scale1 = LayerScale(input_channel, layer_scale, channel_dim=1)
 
@@ -88,7 +94,8 @@ class VANBlock(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         y = self.norm1(x)
-        # official: the attention module has its own shortcut on the normalized input, so the block adds norm1(x) to x again
+        # paper page 5: modified layer scale
         # https://github.com/Visual-Attention-Network/VAN-Classification/blob/e19779b53a1b0828b51ecb4412d577541aee83a7/models/van.py#L76-L83
         y = x + self.drop_path(self.layer_scale1(self.attention(y) + y))
-        return y + self.drop_path(self.layer_scale2(self.mlp(self.norm2(y))))
+        y = self.norm2(y)
+        return y + self.drop_path(self.layer_scale2(self.mlp(y)))
