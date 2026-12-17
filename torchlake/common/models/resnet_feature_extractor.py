@@ -212,7 +212,7 @@ class ResNetFeatureExtractor(ExtractorBase):
                             break
 
                     block_idx += 1
-                    layer_name = f"{stage_idx}_{block}"
+                    layer_name = f"{stage_idx}_{block_idx}"
 
             stage_idx += 1
 
