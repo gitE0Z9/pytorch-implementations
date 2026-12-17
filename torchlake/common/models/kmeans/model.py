@@ -17,6 +17,7 @@ class KMeans(nn.Module):
             Callable[[torch.Tensor, torch.Tensor, torch.Tensor], float] | None
         ) = None,
         init_method: Literal["uniform", "random", "kmeans++"] = "kmeans++",
+        verbose: bool = True,
     ):
         """KMeans
 
@@ -27,6 +28,7 @@ class KMeans(nn.Module):
             dist_metric (Callable[[torch.Tensor, torch.Tensor], torch.Tensor] | None, optional): distance metric. Defaults to None.
             eval_metric (Callable[[torch.Tensor, torch.Tensor, torch.Tensor], float]  |  None, optional): evaluation metric. Defaults to None.
             init_method (Literal["uniform", "random", "kmeans++", optional): initialization method. Defaults to "kmeans++".
+            verbose (bool, optional): print evaluation score of each iteration. Defaults to True.
         """
         super().__init__()
         assert k > 1, "number of clusters should be larger than 1"
@@ -37,6 +39,7 @@ class KMeans(nn.Module):
         self.dist_metric = dist_metric or self.build_dist_metric()
         self.eval_metric = eval_metric or self.build_eval_metric()
         self.init_method = init_method
+        self.verbose = verbose
         self.centroids = None
 
     def build_dist_metric(self) -> Callable[[torch.Tensor, torch.Tensor], torch.Tensor]:
@@ -94,7 +97,8 @@ class KMeans(nn.Module):
 
         # iteratively update group
         prev_score = self.score(x, i)
-        print("init evaluation score:", prev_score)
+        if self.verbose:
+            print("init evaluation score:", prev_score)
         for _ in range(self.total_iter):
             # k, c
             self.centroids = scatter_mean(
@@ -107,7 +111,8 @@ class KMeans(nn.Module):
             i = self.predict(x)
 
             new_score = self.score(x, i)
-            print("new evaluation score:", new_score)
+            if self.verbose:
+                print("new evaluation score:", new_score)
 
             # early stopping
             if (new_score - prev_score).abs() > self.error_acceptance:
