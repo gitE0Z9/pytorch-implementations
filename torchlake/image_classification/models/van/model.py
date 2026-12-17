@@ -37,6 +37,21 @@ class VAN(ModelBase):
         self.drop_path = drop_path
         self._config = config
         super().__init__(input_channel, output_size)
+        self.init_weights()
+
+    def init_weights(self):
+        # official repo: conv normal with fan_out divided by groups, linear trunc normal
+        # https://github.com/Visual-Attention-Network/VAN-Classification/blob/e19779b53a1b0828b51ecb4412d577541aee83a7/models/van.py#L195-L208
+        for m in self.modules():
+            if isinstance(m, nn.Conv2d):
+                fan_out = (
+                    m.kernel_size[0] * m.kernel_size[1] * m.out_channels // m.groups
+                )
+                nn.init.normal_(m.weight, std=(2.0 / fan_out) ** 0.5)
+                nn.init.zeros_(m.bias)
+            elif isinstance(m, nn.Linear):
+                nn.init.trunc_normal_(m.weight, std=0.02)
+                nn.init.zeros_(m.bias)
 
     @property
     def feature_dim(self) -> int:
@@ -94,7 +109,6 @@ class VAN(ModelBase):
         )
 
     def build_foot(self, input_channel: int, **kwargs):
-        # https://github.com/Visual-Attention-Network/VAN-Classification/blob/e19779b53a1b0828b51ecb4412d577541aee83a7/models/van.py#L125-L157
         self.foot = nn.Sequential(
             nn.Conv2d(input_channel, self.config[0].output_dim, 7, stride=4, padding=3),
             nn.BatchNorm2d(self.config[0].output_dim),
@@ -112,7 +126,6 @@ class VAN(ModelBase):
             stage = nn.Sequential()
             if stage_idx > 0:
                 stage = stage.extend(
-                    # https://github.com/Visual-Attention-Network/VAN-Classification/blob/e19779b53a1b0828b51ecb4412d577541aee83a7/models/van.py#L125-L157
                     (
                         nn.Conv2d(in_c, stage_args.output_dim, 3, stride=2, padding=1),
                         nn.BatchNorm2d(stage_args.output_dim),
