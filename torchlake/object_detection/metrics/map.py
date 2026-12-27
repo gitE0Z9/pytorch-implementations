@@ -96,11 +96,18 @@ class MeanAveragePrecision:
             PRCurveInterpolation.ALL.value,
         )
 
-        AP = {}
+        result = {
+            "precision": [],
+            "recall": [],
+            "AP@0.5": [],
+        }
         for class_name in self.class_names:
-            AP[class_name] = average_precision(
+            precision, recall, auc = average_precision(
                 table=self.ap_table[class_name],
                 interpolation=interpolation,
             )
+            result["precision"].append(precision)
+            result["recall"].append(recall)
+            result["AP@0.5"].append(auc)
 
-        return pl.DataFrame(AP, schema=["precision", "recall", "AP@0.5"])
+        return pl.DataFrame(result)
