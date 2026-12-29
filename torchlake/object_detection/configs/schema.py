@@ -59,16 +59,16 @@ class TrainingCfgs(BaseModel):
 
 
 class PostProcessParameter(BaseModel):
-    CONFLUENCE_THRESH: float = 0.5
-    SIGMA: float = 0.5
-    BETA: float = 1
+    confluence_threshold: float = 0.5  # confluence
+    sigma: float = 0.5  # soft nms
+    beta: float = 1  # diou
 
 
 class InferenceCfg(BaseModel):
-    METHOD: str
-    CONF_THRESH: float
-    NMS_THRESH: float
-    PARAMETER: PostProcessParameter | None = None
+    method: str
+    conf_threshold: float
+    nms_threshold: float
+    postprocess_parameter: PostProcessParameter | None = None
 
 
 class Setting(BaseModel):

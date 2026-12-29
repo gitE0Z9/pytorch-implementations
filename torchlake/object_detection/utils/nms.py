@@ -1,205 +1,147 @@
-from typing import List
-
 import torch
-import torchvision
-from numpy import intersect1d
-from torchvision.ops.boxes import box_convert, box_iou, nms, distance_box_iou
+from torchvision.ops.boxes import box_convert, box_iou, nms
 
-from ..configs.schema import InferenceCfg
+from ..configs.schema import InferenceCfg, PostProcessParameter
 
 
 def greedy_nms(
-    bbox: torch.Tensor,
-    score: torch.Tensor,
-    nms_thres: float,
-    conf_thres: float,
-) -> List[int]:
-    c_sort, sort_index = score.sort(descending=True)
-    tmp_bbox = bbox[sort_index]
-    tmp_bbox = box_convert(tmp_bbox, "xywh", "xyxy")
-
-    best_index = []
-    remove_index = []
-    for i, (b, c) in enumerate(zip(tmp_bbox, c_sort)):
-        if i == len(tmp_bbox) - 1:
-            break
-        if i in remove_index:
-            continue
-        if conf_thres >= c:
-            continue
-        best_index.append(sort_index[i].item())
-        remove_index.append(i)
-        other_b = tmp_bbox[(i + 1) :]
-        iou = torchvision.ops.box_iou(b.unsqueeze(0), other_b)[0]
-        over_index = iou.gt(nms_thres).nonzero().flatten().add(i + 1).tolist()
-        remove_index.extend(over_index)
-
-    return best_index
-
-
-def soft_nms(
-    bbox: torch.Tensor,
-    score: torch.Tensor,
-    nms_thres: float,
-    conf_thres: float,
-    sigma: float,
-) -> List[int]:
-    c_sort, sort_index = score.sort(descending=True)
-    tmp_bbox = bbox[sort_index]
-    tmp_bbox = box_convert(bbox, "xywh", "xyxy")
-    N = tmp_bbox.size(0)
-    tmp_score = score.clone()
-
-    best_index = []
-    remove_index = []
-    for i in range(N):
-        c, index = c_sort[i:].argmax(dim=0)
-        b = tmp_bbox[index : (index + 1)]
-
-        if i == N - 1:
-            break
-        if i in remove_index:
-            continue
-        if conf_thres >= c:
-            continue
-        best_index.append(sort_index[i].item())
-        remove_index.append(i)
-        mask = torch.Tensor([n not in remove_index for n in range(i + 1, N)]).int()
-        other_b = tmp_bbox[(i + 1) :]
-        iou = box_iou(b, other_b)[0]
-        iou *= mask  # mask
-
-        # gaussian kernel
-        c_sort[(i + 1) :] *= torch.exp(-(iou**2) / sigma)
-        tmp_score = c_sort
-
-        # over_index = iou.gt(nms_thres).nonzero().flatten().add(i+1).tolist()
-        # remove_index.extend(over_index)
-
-    best_index = sort_index[tmp_score >= conf_thres]
-    return best_index
-
-
-def diou_nms(
-    bbox: torch.Tensor,
-    score: torch.Tensor,
-    nms_thres: float,
-    conf_thres: float,
-    beta: float,
-) -> List[int]:
-    c_sort, sort_index = score.sort(descending=True)
-    tmp_bbox = bbox[sort_index]
-    tmp_bbox_xyxy = box_convert(tmp_bbox, "xywh", "xyxy")
-
-    best_index = []
-    remove_index = []
-    for i, b in enumerate(tmp_bbox_xyxy):
-        c = c_sort[i]
-        if i == len(tmp_bbox_xyxy) - 1:
-            break
-        if i in remove_index:
-            continue
-        if conf_thres >= c:
-            continue
-        best_index.append(sort_index[i].item())
-        remove_index.append(i)
-
-        other_b = tmp_bbox_xyxy[(i + 1) :]
-        diou = distance_box_iou(b, other_b)[0]
-        # box_c = torch.stack(
-        #     [
-        #         torch.minimum(b[0], other_b[:, 0]),
-        #         torch.minimum(b[1], other_b[:, 1]),
-        #         torch.maximum(b[2], other_b[:, 2]),
-        #         torch.maximum(b[3], other_b[:, 3]),
-        #     ],
-        #     1,
-        # )
-        # iou = box_iou(b.unsqueeze(0), other_b)[0]
-        # d = (tmp_bbox[i, :2].unsqueeze(0) - tmp_bbox[(i + 1) :, :2]).pow(2).sum(1)
-        # c = (box_c[:, 0] - box_c[:, 2]).pow(2) + (box_c[:, 1] - box_c[:, 3]).pow(2)
-        # diou = iou - (d / c).pow(beta)
-
-        over_index = diou.gt(nms_thres).nonzero().flatten().add(i + 1).tolist()
-        remove_index.extend(over_index)
-
-    return best_index
-
-
-def confluence(
-    bbox: torch.Tensor,
-    score: torch.Tensor,
-    confluence_thres: float,
-    conf_thres: float,
-    sigma: float,
-) -> List[int]:
-    c_sort, sort_index = score.sort(descending=True)
-    tmp_bbox = bbox[sort_index]
-    tmp_bbox = box_convert(tmp_bbox, "xywh", "xyxy")
-
-    best_index = []
-    remove_index = []
-    for i, b in enumerate(tmp_bbox):
-        c = c_sort[i]
-        if i == len(tmp_bbox) - 1:
-            break
-        if i in remove_index:
-            continue
-        if conf_thres >= c:
-            continue
-        best_index.append(sort_index[i].item())
-        remove_index.append(i)
-        other_b = tmp_bbox[(i + 1) :]
-
-        # normalize coordinates
-        min_x, min_y, max_x, max_y = (
-            torch.minimum(b[0], other_b[:, 0]),
-            torch.minimum(b[1], other_b[:, 1]),
-            torch.maximum(b[2], other_b[:, 2]),
-            torch.maximum(b[3], other_b[:, 3]),
-        )
-
-        b = torch.stack(
-            [
-                (b[0] - min_x) / (max_x - min_x),
-                (b[1] - min_y) / (max_y - min_y),
-                (b[2] - min_x) / (max_x - min_x),
-                (b[3] - min_y) / (max_y - min_y),
-            ],
-            1,
-        )
-
-        other_b[:, 0] = (other_b[:, 0] - min_x) / (max_x - min_x)
-        other_b[:, 1] = (other_b[:, 1] - min_y) / (max_y - min_y)
-        other_b[:, 2] = (other_b[:, 2] - min_x) / (max_x - min_x)
-        other_b[:, 3] = (other_b[:, 3] - min_y) / (max_y - min_y)
-
-        # compute proximity
-        l1norm = (b - other_b).abs().sum(1)
-        c_sort[(i + 1) :][l1norm.lt(confluence_thres)] = c_sort[(i + 1) :].mul(
-            torch.exp(-(l1norm**2) / sigma)
-        )[l1norm.lt(confluence_thres)]
-
-        over_index = c_sort.lt(conf_thres).nonzero().flatten().add(i + 1).tolist()
-        remove_index.extend(over_index)
-
-    best_index = sort_index[c_sort >= conf_thres]
-
-    return best_index
-
-
-def fast_nms(
-    bbox: torch.Tensor,
+    boxes: torch.Tensor,
     score: torch.Tensor,
     nms_thres: float,
     conf_thres: float,
 ) -> torch.Tensor:
-    c_sort, sort_index = score.sort(descending=True)
-    tmp_bbox = box_convert(bbox, "xywh", "xyxy")[sort_index]
+    score, sort_index = score.sort(descending=True)
+    boxes = box_convert(boxes[sort_index], "xywh", "xyxy")
 
-    iou = box_iou(tmp_bbox, tmp_bbox).triu_(diagonal=1)
-    max_iou, max_iou_index = iou.max(dim=0)
-    best_index = torch.logical_and(max_iou < nms_thres, c_sort >= conf_thres)
+    best_index = []
+    removed_index = []
+    for i, (b, c) in enumerate(zip(boxes, score)):
+        if i in removed_index:
+            continue
+        if conf_thres >= c:
+            continue
+        best_index.append(sort_index[i].item())
+        removed_index.append(i)
+        iou = box_iou(b.unsqueeze(0), boxes[(i + 1) :])[0]
+
+        removed_index.extend(iou.gt(nms_thres).nonzero().flatten().add(i + 1).tolist())
+
+    return torch.tensor(best_index, dtype=torch.long, device=boxes.device)
+
+
+def soft_nms(
+    boxes: torch.Tensor,
+    score: torch.Tensor,
+    conf_threshold: float,
+    sigma: float,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    boxes = box_convert(boxes, "xywh", "xyxy")
+    score = score.clone()
+    remaining = (score >= conf_threshold).nonzero().flatten()
+
+    best_index = []
+    while remaining.numel() > 0:
+        index = remaining[score[remaining].argmax()]
+        best_index.append(index.item())
+        remaining = remaining[remaining != index]
+
+        iou = box_iou(boxes[index].unsqueeze(0), boxes[remaining])[0]
+        score[remaining] *= torch.exp(-(iou**2) / sigma)
+        remaining = remaining[score[remaining] >= conf_threshold]
+
+    best_index = torch.tensor(best_index, dtype=torch.long, device=boxes.device)
+    return best_index, score[best_index]
+
+
+def diou_nms(
+    boxes: torch.Tensor,
+    score: torch.Tensor,
+    nms_threshold: float,
+    conf_threshold: float,
+    beta: float,
+) -> torch.Tensor:
+    score, sort_index = score.sort(descending=True)
+    boxes = box_convert(boxes[sort_index], "xywh", "xyxy")
+
+    best_index = []
+    removed_index = []
+    for i, b in enumerate(boxes):
+        if i in removed_index:
+            continue
+        if conf_threshold >= score[i]:
+            continue
+        best_index.append(sort_index[i].item())
+
+        other_b = boxes[(i + 1) :]
+        iou = box_iou(b.unsqueeze(0), other_b)[0]
+        enclosed_box = torch.stack(
+            [
+                torch.minimum(b[0], other_b[:, 0]),
+                torch.minimum(b[1], other_b[:, 1]),
+                torch.maximum(b[2], other_b[:, 2]),
+                torch.maximum(b[3], other_b[:, 3]),
+            ],
+            1,
+        )
+        d = (boxes[i, :2].unsqueeze(0) - boxes[(i + 1) :, :2]).pow(2).sum(1)
+        c = (enclosed_box[:, 0:2] - enclosed_box[:, 2:4]).pow(2).sum(1)
+        diou = iou - (d / c).pow(beta)
+
+        removed_index.extend(
+            diou.gt(nms_threshold).nonzero().flatten().add(i + 1).tolist()
+        )
+
+    return torch.tensor(best_index, dtype=torch.long, device=boxes.device)
+
+
+def confluence(
+    boxes: torch.Tensor,
+    score: torch.Tensor,
+    confluence_threshold: float,
+    conf_threshold: float,
+    sigma: float,
+) -> torch.Tensor:
+    # TODO: Claude is sloppy
+    # C-NMS of Confluence [2012.00257], algorithm 2, hard suppression
+    # sigma is unused, the paper gives no formula of its gaussian variant
+    score, sort_index = score.sort(descending=True)
+    boxes = box_convert(boxes[sort_index], "xywh", "xyxy")
+
+    best_index = []
+    removed_index = []
+    for i, b in enumerate(boxes):
+        if i in removed_index:
+            continue
+        if conf_threshold >= score[i]:
+            continue
+        best_index.append(sort_index[i].item())
+        other_b = boxes[(i + 1) :]
+
+        # manhattan distance, normalized by the enclosing box of each pair
+        size = torch.maximum(b[2:], other_b[:, 2:]) - torch.minimum(
+            b[:2], other_b[:, :2]
+        )
+        l1norm = ((b - other_b).abs() / size.repeat(1, 2)).sum(1)
+
+        removed_index.extend(
+            l1norm.le(confluence_threshold).nonzero().flatten().add(i + 1).tolist()
+        )
+
+    return torch.tensor(best_index, dtype=torch.long, device=boxes.device)
+
+
+def fast_nms(
+    boxes: torch.Tensor,
+    score: torch.Tensor,
+    nms_threshold: float,
+    conf_threshold: float,
+) -> torch.Tensor:
+    score, sort_index = score.sort(descending=True)
+    boxes = box_convert(boxes, "xywh", "xyxy")[sort_index]
+
+    iou = box_iou(boxes, boxes).triu_(diagonal=1)
+    max_iou, _ = iou.max(dim=0)
+    best_index = torch.logical_and(max_iou < nms_threshold, score >= conf_threshold)
     best_index = sort_index[best_index]
 
     return best_index
@@ -209,60 +151,66 @@ def select_best_index(
     loc_detections: torch.Tensor,
     cls_detections: torch.Tensor,
     inference_config: InferenceCfg,
-) -> List[int]:
-    postprocess_method = inference_config.METHOD
-    nms_thresh = inference_config.NMS_THRESH
-    conf_thresh = inference_config.CONF_THRESH
-    postprocess_parameter = inference_config.PARAMETER
+) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+    """nms of one class by inference_config.METHOD
 
-    if postprocess_method == "greedy":
+    Args:
+        loc_detections (torch.Tensor): boxes in format of (x, y, w, h), shape is (N, 4)
+        cls_detections (torch.Tensor): scores, shape is (N,)
+        inference_config (InferenceCfg): post process config for nms
+
+    Returns:
+        torch.Tensor | tuple[torch.Tensor, torch.Tensor]: indices of the kept boxes, shape is (?,), soft-nms also returns their decayed scores
+    """
+    method = inference_config.method
+    nms_threshold = inference_config.nms_threshold
+    conf_threshold = inference_config.conf_threshold
+    parameters = inference_config.postprocess_parameter or PostProcessParameter()
+
+    if method == "greedy":
         best_index = greedy_nms(
             loc_detections,
             cls_detections,
-            nms_thresh,
-            conf_thresh,
+            nms_threshold,
+            conf_threshold,
         )
-    elif postprocess_method == "soft":
-        best_index = soft_nms(
+    elif method == "soft":
+        return soft_nms(
             loc_detections,
             cls_detections,
-            nms_thresh,
-            conf_thresh,
-            sigma=postprocess_parameter.SIGMA,
+            conf_threshold,
+            sigma=parameters.sigma,
         )
-    elif postprocess_method == "diou":
+    elif method == "diou":
         best_index = diou_nms(
             loc_detections,
             cls_detections,
-            nms_thresh,
-            conf_thresh,
-            beta=postprocess_parameter.BETA,
+            nms_threshold,
+            conf_threshold,
+            beta=parameters.beta,
         )
-    elif postprocess_method == "confluence":
+    elif method == "confluence":
         best_index = confluence(
             loc_detections,
             cls_detections,
-            postprocess_parameter.CONFLUENCE_THRESH,
-            conf_thresh,
-            sigma=postprocess_parameter.SIGMA,
+            parameters.confluence_threshold,
+            conf_threshold,
+            sigma=parameters.sigma,
         )
-    elif postprocess_method == "fast":
+    elif method == "fast":
         best_index = fast_nms(
             loc_detections,
             cls_detections,
-            nms_thresh,
-            conf_thresh,
+            nms_threshold,
+            conf_threshold,
         )
-    elif postprocess_method == "network":
-        pass
-    elif postprocess_method == "torchvision":
-        converted_boxes = box_convert(loc_detections, "xywh", "xyxy")
-        best_index = nms(converted_boxes, cls_detections, nms_thresh)
-        cls_index = cls_detections.ge(conf_thresh).nonzero().view(-1).tolist()
-        best_index = intersect1d(best_index, cls_index)
+    elif method == "torchvision":
+        boxes = box_convert(loc_detections, "xywh", "xyxy")
+        best_index = nms(boxes, cls_detections, nms_threshold)
+        best_index = best_index[cls_detections[best_index] >= conf_threshold]
     # only confidence threshold
-    elif postprocess_method == "":
-        best_index = cls_detections.ge(conf_thresh).nonzero().view(-1).tolist()
+    elif method == "":
+        best_index = cls_detections.ge(conf_threshold).nonzero().view(-1)
     else:
         raise NotImplementedError
 

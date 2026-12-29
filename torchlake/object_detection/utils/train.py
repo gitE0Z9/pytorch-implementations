@@ -82,7 +82,7 @@ def IOU(pred_box: torch.Tensor, gt_box: torch.Tensor) -> torch.Tensor:
     pred_area = pred_box[:, :, 2:3, :, :] * pred_box[:, :, 3:4, :, :]  # N, 5, 1, 7, 7
     gt_area = gt_box[:, :, 2:3, :, :] * gt_box[:, :, 3:4, :, :]  # N, 1, 1, 7, 7
     total_area = pred_area + gt_area - intersection  # N, 5, 1, 7, 7
-    total_area = total_area.clamp(min=0, max=1)
+    total_area = total_area.clamp(min=1e-9, max=1)
 
     assert intersection.ge(0).all(), "intersection should be no less than 0"
     assert total_area.ge(0).all(), "total area should be no less than 0"
@@ -156,7 +156,7 @@ def build_grid_targets(
         target_shape (tuple[int]): output shape, e.g. (batch, #num anchor, #num class + 5, #grid, #grid)
 
     Returns:
-        torch.Tensor: targets, in format of (dx, dy, w, h, c, p)
+        torch.Tensor: targets, in format of (dx, dy, w, h, c, p), dx, dy are offsets in cell unit, w, h are in image unit
     """
     grid_y, grid_x = target_shape[-2], target_shape[-1]
     targets = torch.zeros(target_shape)
@@ -165,10 +165,9 @@ def build_grid_targets(
         for box in boxes:
             # cx, cy here is absolute coord
             cx, cy, w, h, c = box[:5]
-            # center position translation
-            dx, dy = cx % (1 / grid_x), cy % (1 / grid_y)
             # cell position
             x_ind, y_ind = int(cx * grid_x), int(cy * grid_y)
+            dx, dy = cx * grid_x - x_ind, cy * grid_y - y_ind
             targets[batch_idx, :, 0, y_ind, x_ind] = dx
             targets[batch_idx, :, 1, y_ind, x_ind] = dy
             targets[batch_idx, :, 2, y_ind, x_ind] = w
@@ -193,7 +192,7 @@ def build_flatten_targets(
 
     Returns:
         tuple[torch.Tensor, list[int]]:
-        element1: batched bboxes, in format(dx, dy, grid_x, grid_y, w, h, c) if delta coord is true
+        element1: batched bboxes, in format(dx, dy, grid_x, grid_y, w, h, c) if delta coord is true, dx, dy are offsets in cell unit
         or in format of (cx, cy, w, h, c).
         element2: number of detections of each image
     """
@@ -210,11 +209,13 @@ def build_flatten_targets(
         # ?, 5
         boxes = torch.Tensor(boxes)
         if delta_coord:
+            # no gt has no column
+            boxes = boxes.view(-1, 5)
             cx, cy = boxes[:, 0:1], boxes[:, 1:2]
-            dx, dy = cx % (1 / grid_x), cy % (1 / grid_y)
 
             # cell position
             x_ind, y_ind = (cx * grid_x).int(), (cy * grid_y).int()
+            dx, dy = cx * grid_x - x_ind, cy * grid_y - y_ind
 
             boxes = torch.cat([dx, dy, x_ind, y_ind, boxes[:, 2:5]], 1)
 

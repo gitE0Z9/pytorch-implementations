@@ -43,6 +43,10 @@ class Predictor:
         img_size: tuple[int, int],
     ) -> list[torch.Tensor]:
         decoded = self.decoder.decode(output, img_size)
+
+        if decoded.numel() == 0:
+            return decoded
+
         return self.decoder.post_process(decoded, self.inferenceCfg)
 
     def detect_image(
@@ -79,18 +83,18 @@ class Predictor:
 
         model.eval()
         with torch.no_grad():
-            y = model(img)
-            if isinstance(y, Sequence):
-                y = (ele.detach().cpu() for ele in y)
+            yhat = model(img)
+            if isinstance(yhat, Sequence):
+                yhat = (ele.detach().cpu() for ele in yhat)
             else:
-                y = y.detach().cpu()
+                yhat = yhat.detach().cpu()
 
-        y = self.postprocess(y, (img_h, img_w))
+        yhat = self.postprocess(yhat, (img_h, img_w))
 
         if not is_batch:
-            return y[0]
+            return yhat[0]
 
-        return y
+        return yhat
 
     def predict_image_file(
         self,

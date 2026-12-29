@@ -1,4 +1,5 @@
 import torch
+
 from torchlake.object_detection.configs.schema import InferenceCfg
 from torchlake.object_detection.utils.nms import select_best_index
 
@@ -20,7 +21,10 @@ class YOLODecodeMixin:
         """
         C = self.context.num_classes
         batch_size, _, _ = decoded.shape
-        decoded[:, :, 5:] *= decoded[:, :, 4:5]
+        decoded = torch.cat(
+            [decoded[:, :, :5], decoded[:, :, 5:] * decoded[:, :, 4:5]],
+            -1,
+        )
         cls_indices = decoded[:, :, 5:].argmax(-1)
 
         # B, A, # B, A
@@ -28,7 +32,7 @@ class YOLODecodeMixin:
         # B, C
         cls_indices_offset = torch.searchsorted(
             sorted_cls_indices,
-            torch.arange(C).expand(batch_size, C).contiguous(),
+            torch.arange(C, device=decoded.device).expand(batch_size, C).contiguous(),
             side="right",
         )
         # for pairwise sequence
@@ -63,6 +67,13 @@ class YOLODecodeMixin:
                     this_class_detection[:, 5 + class_index],
                     postprocess_config,
                 )
+                if isinstance(best_index, tuple):
+                    best_index, soft_scores = best_index
+                    # all class probs are scaled to keep the predicted class
+                    decay = soft_scores / this_class_detection[
+                        best_index, 5 + class_index
+                    ].clamp(min=1e-12)
+                    this_class_detection[best_index, 5:] *= decay[:, None]
                 detection_result.append(this_class_detection[best_index])
             processed_result.append(torch.cat(detection_result, 0))
 

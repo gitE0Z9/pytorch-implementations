@@ -103,6 +103,19 @@ class TestBuildTargets:
         assert_close(y.shape, torch.Size((N, expected_dim)))
         assert len(span) == BATCH_SIZE
 
+    @pytest.mark.parametrize(
+        "gt,expected_shape,expected_spans",
+        [
+            [[[], [[0.5, 0.5, 0.2, 0.2, 1]]], (1, 7), [0, 1]],
+            [[[], []], (0, 7), [0, 0]],
+        ],
+    )
+    def test_build_flatten_targets_empty_gt(self, gt, expected_shape, expected_spans):
+        y, spans = build_flatten_targets(gt, (GRID_SIZE, GRID_SIZE), True)
+
+        assert y.shape == torch.Size(expected_shape)
+        assert spans == expected_spans
+
     def test_build_grid_targets(self):
         self.setUp()
 

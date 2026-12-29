@@ -38,15 +38,15 @@ class Decoder(YOLODecodeMixin):
         cx = (
             feature_map[:, :, 0, :, :]
             .sigmoid()
-            .multiply(input_w)
-            .add(grid_x * stride_x)
+            .add(grid_x)
+            .multiply(stride_x)
             .view(batch_size, -1, 1)
         )
         cy = (
             feature_map[:, :, 1, :, :]
             .sigmoid()
-            .multiply(input_h)
-            .add(grid_y * stride_y)
+            .add(grid_y)
+            .multiply(stride_y)
             .view(batch_size, -1, 1)
         )
         w = (

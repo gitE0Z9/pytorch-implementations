@@ -22,10 +22,8 @@ class MeanAveragePrecision:
         for labels_per_image, detections_per_image in zip(labels, detections):
             cls_prediction = detections_per_image[:, self.offset :].argmax(1)
 
-            ap_table_per_image = None
             for class_index, class_name in enumerate(self.class_names):
-                if self.is_yolo:
-                    class_index += 1
+                ap_table_per_image = None
 
                 this_class_detection = detections_per_image[
                     cls_prediction.eq(class_index)

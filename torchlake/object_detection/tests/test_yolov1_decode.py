@@ -7,7 +7,9 @@ from ..models.yolov1.decode import YOLOv1Decoder
 
 NUM_CLASS = 2
 NUM_ANCHOR = 2
-INFERENCE_CFG = InferenceCfg(METHOD="torchvision", CONF_THRESH=0.3, NMS_THRESH=0.5)
+INFERENCE_CFG = InferenceCfg(
+    method="torchvision", conf_threshold=0.3, nms_threshold=0.5
+)
 DETECTOR_CONTEXT = DetectorContext(
     detector_name="yolov1",
     dataset="voc",

@@ -63,6 +63,8 @@ class Evaluator:
 
             # recover gt coord in xywh
             labels, spans = build_flatten_targets(labels, delta_coord=False)
+            # an all empty batch has no column
+            labels = labels.view(-1, 5)
             labels[:, 0] = (labels[:, 0] - labels[:, 2] / 2) * img_w
             labels[:, 1] = (labels[:, 1] - labels[:, 3] / 2) * img_h
             labels[:, 2] *= img_w

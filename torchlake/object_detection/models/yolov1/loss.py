@@ -135,8 +135,8 @@ class YOLOv1Loss(nn.Module):
         # )
 
         total_loss = (
-            # iou_loss
             cls_loss
+            # + iou_loss
             + self.lambda_noobject * noobj_loss
             + obj_loss
             + self.lambda_coord * (xy_loss + wh_loss)
