@@ -20,7 +20,7 @@ DETECTOR_CONTEXT = DetectorContext(
 
 
 class TestDecode:
-    def test_yolov1_decoder_decode():
+    def test_yolov1_decoder_decode(self):
         decoder = YOLOv1Decoder(DETECTOR_CONTEXT)
 
         # 1 x 2 grid, every box at the cell center with half image size
@@ -47,7 +47,7 @@ class TestDecode:
 
         assert_close(output, expected)
 
-    def test_yolov1_decoder_post_process():
+    def test_yolov1_decoder_post_process(self):
         decoder = YOLOv1Decoder(DETECTOR_CONTEXT)
 
         decoded = torch.Tensor(

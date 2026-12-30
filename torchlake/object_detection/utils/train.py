@@ -1,3 +1,4 @@
+import random
 from typing import Literal
 
 import torch
@@ -162,7 +163,9 @@ def build_grid_targets(
     targets = torch.zeros(target_shape)
 
     for batch_idx, boxes in enumerate(gt_batch):
-        for box in boxes:
+        # a cell holds one object, keep a random one as darknet, which shuffles boxes and keeps the first
+        # https://github.com/pjreddie/darknet/blob/f6afaabcdf85f77e7aff2ec55c020c0e297c77f9/src/data.c#L267-L289
+        for box in random.sample(boxes, len(boxes)):
             # cx, cy here is absolute coord
             cx, cy, w, h, c = box[:5]
             # cell position
@@ -173,6 +176,7 @@ def build_grid_targets(
             targets[batch_idx, :, 2, y_ind, x_ind] = w
             targets[batch_idx, :, 3, y_ind, x_ind] = h
             targets[batch_idx, :, 4, y_ind, x_ind] = 1
+            targets[batch_idx, :, 5:, y_ind, x_ind] = 0
             targets[batch_idx, :, 5 + int(c), y_ind, x_ind] = 1
 
     return targets.float()

@@ -76,6 +76,16 @@ class TestNMS:
 
         assert_close(indices, torch.LongTensor(expected))
 
+    def test_diou_nms_concentric(self):
+        # same center, so diou equals iou 0.25, the corners are 35 pixels apart
+        boxes = torch.Tensor([[0, 0, 100, 100], [25, 25, 50, 50]])
+        scores = torch.tensor([0.9, 0.8])
+        cfg = InferenceCfg(method="diou", conf_threshold=0.1, nms_threshold=0.22)
+
+        indices = select_best_index(boxes, scores, cfg)
+
+        assert_close(indices, torch.LongTensor([0]))
+
     def test_soft_nms_score(self):
         # the second box is the same as the first one
         boxes = torch.Tensor([[50, 50, 10, 10], [50, 50, 10, 10], [200, 200, 10, 10]])

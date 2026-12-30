@@ -19,7 +19,7 @@ CONTEXT = DetectorContext(
 
 
 class TestModel:
-    def test_forward_shape_yolov1_tiny(self):
+    def test_yolov1_tiny_forward_shape(self):
         x = torch.rand((BATCH_SIZE, INPUT_CHANNEL, IMAGE_SIZE, IMAGE_SIZE))
 
         model = YOLOV1Tiny(CONTEXT)

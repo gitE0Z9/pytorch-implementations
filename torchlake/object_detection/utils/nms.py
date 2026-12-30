@@ -83,7 +83,8 @@ def diou_nms(
             ],
             1,
         )
-        d = (boxes[i, :2].unsqueeze(0) - boxes[(i + 1) :, :2]).pow(2).sum(1)
+        # squared distance of centers
+        d = ((b[:2] + b[2:] - other_b[:, :2] - other_b[:, 2:]) / 2).pow(2).sum(1)
         c = (enclosed_box[:, 0:2] - enclosed_box[:, 2:4]).pow(2).sum(1)
         diou = iou - (d / c).pow(beta)
 
@@ -152,7 +153,7 @@ def select_best_index(
     cls_detections: torch.Tensor,
     inference_config: InferenceCfg,
 ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
-    """nms of one class by inference_config.METHOD
+    """nms of one class by inference_config.method
 
     Args:
         loc_detections (torch.Tensor): boxes in format of (x, y, w, h), shape is (N, 4)

@@ -32,7 +32,7 @@ class TestModel:
     @pytest.mark.parametrize("head_type", ["fc", "conv"])
     def test_yolov1_forward_shape(self, head_type: str):
         x = torch.rand(BATCH_SIZE, INPUT_CHANNEL, IMAGE_SIZE, IMAGE_SIZE)
-        backbone = ExtractionFeatureExtractor("block", trainable=False)
+        backbone = ExtractionFeatureExtractor("stage", trainable=False)
         backbone.fix_target_layers(["3_1"])
 
         model = YOLOV1(backbone, CONTEXT, head_type=head_type)
@@ -68,6 +68,30 @@ class TestLoss:
 
         loss = criterion(self.x, self.y)
         assert not torch.isnan(loss)
+
+    @pytest.mark.parametrize(
+        "boxes,expected",
+        [
+            # no overlap, the second is closer
+            [[[4.0, 4.0, 0.1, 0.1], [2.0, 0.5, 0.1, 0.1]], 1],
+            # no overlap, same distance, the second has closer size
+            [[[3.0, 0.5, 0.1, 0.1], [3.0, 0.5, 0.2, 0.2]], 1],
+            # the first overlaps, though the second has lower rmse
+            [[[0.5, 0.5, 0.9, 0.9], [2.0, 0.5, 0.2, 0.2]], 0],
+            # both overlap, the second has higher iou
+            [[[0.5, 0.5, 0.9, 0.9], [0.5, 0.5, 0.2, 0.2]], 1],
+        ],
+    )
+    def test_yolo_v1_loss_match(self, boxes: list[list[float]], expected: int):
+        # xy is offset in cell unit, wh is in image unit
+        pred = torch.zeros(1, 2, 5, GRID_SIZE, GRID_SIZE)
+        pred[0, :, :4, 3, 3] = torch.tensor(boxes)
+        gt = torch.zeros(1, 1, 5 + NUM_CLASS, GRID_SIZE, GRID_SIZE)
+        gt[0, 0, :5, 3, 3] = torch.tensor([0.5, 0.5, 0.2, 0.2, 1])
+
+        _, best_box = YOLOv1Loss(CONTEXT).match(pred, gt)
+
+        assert best_box[0, :, 0, 3, 3].nonzero().flatten().tolist() == [expected]
 
     def test_yolo_v1_loss_backward(self):
         criterion = YOLOv1Loss(CONTEXT)
