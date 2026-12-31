@@ -43,10 +43,6 @@ class Predictor:
         img_size: tuple[int, int],
     ) -> list[torch.Tensor]:
         decoded = self.decoder.decode(output, img_size)
-
-        if decoded.numel() == 0:
-            return decoded
-
         return self.decoder.post_process(decoded, self.inferenceCfg)
 
     def detect_image(

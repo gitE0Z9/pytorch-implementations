@@ -59,8 +59,9 @@ class TrainingCfgs(BaseModel):
 
 
 class PostProcessParameter(BaseModel):
-    confluence_threshold: float = 0.5  # confluence
-    sigma: float = 0.5  # soft nms
+    confluence_threshold: float = 0.5  # confluence, confluence_nms
+    gaussian: bool = False  # confluence, confluence_nms
+    sigma: float = 0.5  # soft nms, gaussian confluence
     beta: float = 1  # diou
 
 

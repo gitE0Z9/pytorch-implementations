@@ -4,7 +4,7 @@ import pytest
 import torch
 from torch.testing import assert_close
 
-from ..configs.schema import InferenceCfg
+from ..configs.schema import InferenceCfg, PostProcessParameter
 from ..constants.schema import DetectorContext
 from ..mixins.decode_yolo import YOLODecodeMixin
 from ..utils.nms import select_best_index
@@ -54,6 +54,7 @@ class TestNMS:
             for method in [
                 "greedy",
                 "diou",
+                "confluence_nms",
                 "confluence",
                 "fast",
                 "torchvision",
@@ -63,6 +64,7 @@ class TestNMS:
                 [[[50, 50, 10, 10]], [0.9], [0]],
                 [[[50, 50, 10, 10], [200, 200, 10, 10]], [0.8, 0.9], [1, 0]],
                 [[[50, 50, 10, 10], [50, 50, 10, 10]], [0.9, 0.8], [0]],
+                [[[50, 50, 10, 10], [50, 50, 10, 10]], [0.8, 0.9], [1]],
                 [[[50, 50, 10, 10], [200, 200, 10, 10]], [0.9, 0.1], [0]],
             ]
         ],
@@ -85,6 +87,45 @@ class TestNMS:
         indices = select_best_index(boxes, scores, cfg)
 
         assert_close(indices, torch.LongTensor([0]))
+
+    @pytest.mark.parametrize(
+        "method,expected",
+        [
+            # the highest score
+            ["confluence_nms", [0, 3]],
+            # the middle of the cluster, a box without neighbors goes first
+            ["confluence", [3, 1]],
+        ],
+    )
+    def test_confluence_selection(self, method: str, expected: list[int]):
+        boxes = torch.Tensor(
+            [[0, 0, 100, 100], [10, 0, 100, 100], [20, 0, 100, 100], [500, 0, 50, 50]]
+        )
+        scores = torch.tensor([0.82, 0.8, 0.78, 0.5])
+        cfg = InferenceCfg(method=method, conf_threshold=0.1, nms_threshold=0.5)
+
+        indices = select_best_index(boxes, scores, cfg)
+
+        assert_close(indices, torch.LongTensor(expected))
+
+    @pytest.mark.parametrize("method", ["confluence_nms", "confluence"])
+    def test_confluence_gaussian_score(self, method: str):
+        # proximity of the first two boxes is 2 * 10 / 110, the last one is far away
+        boxes = torch.Tensor([[0, 0, 100, 100], [10, 0, 100, 100], [500, 0, 50, 50]])
+        scores = torch.tensor([0.9, 0.8, 0.7])
+        cfg = InferenceCfg(
+            method=method,
+            conf_threshold=0.05,
+            nms_threshold=0.5,
+            postprocess_parameter=PostProcessParameter(gaussian=True, sigma=0.5),
+        )
+
+        indices, decayed_scores = select_best_index(boxes, scores, cfg)
+
+        decay = math.exp(-((1 - 20 / 110) ** 2) / 0.5)
+        expected = torch.tensor([0.9, 0.8 * decay, 0.7])
+        assert_close(indices.sort().values, torch.LongTensor([0, 1, 2]))
+        assert_close(decayed_scores, expected[indices])
 
     def test_soft_nms_score(self):
         # the second box is the same as the first one

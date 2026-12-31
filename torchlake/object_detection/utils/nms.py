@@ -95,40 +95,144 @@ def diou_nms(
     return torch.tensor(best_index, dtype=torch.long, device=boxes.device)
 
 
+def box_proximity(boxes: torch.Tensor, other_boxes: torch.Tensor) -> torch.Tensor:
+    """manhattan distance of box corners, normalized by the enclosing box of each pair, equation 2 and 6 of [2012.00257]
+
+    Args:
+        boxes (torch.Tensor): boxes in format of (x1, y1, x2, y2), shape is (..., 4)
+        other_boxes (torch.Tensor): boxes in format of (x1, y1, x2, y2), broadcastable with boxes
+
+    Returns:
+        torch.Tensor: proximity, 0 for identical boxes, 2 or higher for separated boxes, shape is (...)
+    """
+    size = torch.maximum(boxes[..., 2:], other_boxes[..., 2:]) - torch.minimum(
+        boxes[..., :2], other_boxes[..., :2]
+    )
+
+    return ((boxes - other_boxes).abs() / torch.cat([size, size], -1)).sum(-1)
+
+
+def suppress_confluent(
+    proximity: torch.Tensor,
+    score: torch.Tensor,
+    confluence_threshold: float,
+    conf_threshold: float,
+    sigma: float,
+    gaussian: bool,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """suppress boxes close to the selected one
+
+    Args:
+        proximity (torch.Tensor): proximity to the selected box, shape is (N,)
+        score (torch.Tensor): scores, shape is (N,)
+        confluence_threshold (float): boxes with proximity up to it are suppressed
+        conf_threshold (float): decayed scores have to be higher than it
+        sigma (float): lower decays more, only used by gaussian
+        gaussian (bool): decay scores instead of removing boxes
+
+    Returns:
+        tuple[torch.Tensor, torch.Tensor]: scores, mask of the remaining boxes, shape is (N,)
+    """
+    confluent = proximity <= confluence_threshold
+    # official repo: decays linearly by proximity if not gaussian, here removes boxes as the paper
+    # https://github.com/ashep29/confluence/blob/748c71e848b8a397df6ab0d6173ba890d8b585e2/confluence.py#L79-L85
+    if not gaussian:
+        return score, ~confluent
+
+    # the paper gives no formula, follow the official repo
+    # https://github.com/ashep29/confluence/blob/748c71e848b8a397df6ab0d6173ba890d8b585e2/confluence.py#L80-L81
+    decay = torch.exp(-((1 - proximity) ** 2) / sigma)
+    score = torch.where(confluent, score * decay, score)
+
+    return score, score > conf_threshold
+
+
+def confluence_nms(
+    boxes: torch.Tensor,
+    score: torch.Tensor,
+    confluence_threshold: float,
+    conf_threshold: float,
+    sigma: float,
+    gaussian: bool = False,
+) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+    # TODO: Claude is sloppy
+    # C-NMS of Confluence [2012.00257], algorithm 2, keeps the highest score
+    boxes = box_convert(boxes, "xywh", "xyxy")
+    score = score.clone()
+    remaining = (score > conf_threshold).nonzero().flatten()
+
+    best_index = []
+    while remaining.numel() > 0:
+        index = remaining[score[remaining].argmax()]
+        best_index.append(index.item())
+        remaining = remaining[remaining != index]
+
+        score[remaining], keep = suppress_confluent(
+            box_proximity(boxes[index], boxes[remaining]),
+            score[remaining],
+            confluence_threshold,
+            conf_threshold,
+            sigma,
+            gaussian,
+        )
+        remaining = remaining[keep]
+
+    best_index = torch.tensor(best_index, dtype=torch.long, device=boxes.device)
+    if gaussian:
+        return best_index, score[best_index]
+
+    return best_index
+
+
 def confluence(
     boxes: torch.Tensor,
     score: torch.Tensor,
     confluence_threshold: float,
     conf_threshold: float,
     sigma: float,
-) -> torch.Tensor:
-    # TODO: Claude is sloppy
-    # C-NMS of Confluence [2012.00257], algorithm 2, hard suppression
-    # sigma is unused, the paper gives no formula of its gaussian variant
-    score, sort_index = score.sort(descending=True)
-    boxes = box_convert(boxes[sort_index], "xywh", "xyxy")
+    gaussian: bool = False,
+) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+    # Confluence [2012.00257], algorithm 1, keeps the box closest to its neighbors, weighted by score
+    boxes = box_convert(boxes, "xywh", "xyxy")
+    score = score.clone()
+    remaining = (score > conf_threshold).nonzero().flatten()
+
+    # mean proximity to neighbors, 0 without neighbors
+    # official repo: recomputed after each selection, and other boxes count as 1 in the mean
+    # https://github.com/ashep29/confluence/blob/748c71e848b8a397df6ab0d6173ba890d8b585e2/confluence.py#L125-L135
+    proximity = box_proximity(boxes[remaining, None], boxes[None, remaining])
+    neighbor = (proximity <= confluence_threshold).fill_diagonal_(False)
+    mean_proximity = torch.zeros_like(score)
+    mean_proximity[remaining] = proximity.where(neighbor, 0).sum(1) / neighbor.sum(
+        1
+    ).clamp(min=1)
 
     best_index = []
-    removed_index = []
-    for i, b in enumerate(boxes):
-        if i in removed_index:
-            continue
-        if conf_threshold >= score[i]:
-            continue
-        best_index.append(sort_index[i].item())
-        other_b = boxes[(i + 1) :]
+    while remaining.numel() > 0:
+        weighted_proximity = mean_proximity[remaining] * (1 - score[remaining])
+        # highest score on ties, e.g. identical boxes or boxes without neighbors
+        candidates = remaining[weighted_proximity == weighted_proximity.min()]
+        index = candidates[score[candidates].argmax()]
+        # official repo: replaces the score with the highest one of its neighbors, not in the paper
+        # https://github.com/ashep29/confluence/blob/748c71e848b8a397df6ab0d6173ba890d8b585e2/confluence.py#L149
+        best_index.append(index.item())
+        remaining = remaining[remaining != index]
 
-        # manhattan distance, normalized by the enclosing box of each pair
-        size = torch.maximum(b[2:], other_b[:, 2:]) - torch.minimum(
-            b[:2], other_b[:, :2]
+        score[remaining], keep = suppress_confluent(
+            box_proximity(boxes[index], boxes[remaining]),
+            score[remaining],
+            confluence_threshold,
+            conf_threshold,
+            sigma,
+            gaussian,
         )
-        l1norm = ((b - other_b).abs() / size.repeat(1, 2)).sum(1)
+        remaining = remaining[keep]
 
-        removed_index.extend(
-            l1norm.le(confluence_threshold).nonzero().flatten().add(i + 1).tolist()
-        )
+    best_index = torch.tensor(best_index, dtype=torch.long, device=boxes.device)
+    if gaussian:
+        return best_index, score[best_index]
 
-    return torch.tensor(best_index, dtype=torch.long, device=boxes.device)
+    return best_index
 
 
 def fast_nms(
@@ -161,7 +265,7 @@ def select_best_index(
         inference_config (InferenceCfg): post process config for nms
 
     Returns:
-        torch.Tensor | tuple[torch.Tensor, torch.Tensor]: indices of the kept boxes, shape is (?,), soft-nms also returns their decayed scores
+        torch.Tensor | tuple[torch.Tensor, torch.Tensor]: indices of the kept boxes, shape is (?,), soft-nms and gaussian confluence also return their decayed scores
     """
     method = inference_config.method
     nms_threshold = inference_config.nms_threshold
@@ -190,13 +294,23 @@ def select_best_index(
             conf_threshold,
             beta=parameters.beta,
         )
-    elif method == "confluence":
-        best_index = confluence(
+    elif method == "confluence_nms":
+        return confluence_nms(
             loc_detections,
             cls_detections,
             parameters.confluence_threshold,
             conf_threshold,
             sigma=parameters.sigma,
+            gaussian=parameters.gaussian,
+        )
+    elif method == "confluence":
+        return confluence(
+            loc_detections,
+            cls_detections,
+            parameters.confluence_threshold,
+            conf_threshold,
+            sigma=parameters.sigma,
+            gaussian=parameters.gaussian,
         )
     elif method == "fast":
         best_index = fast_nms(
